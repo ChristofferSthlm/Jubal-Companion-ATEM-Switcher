@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sys
@@ -157,11 +158,16 @@ def save_settings(settings: Settings, path: Path | None = None) -> Path:
     path = path or settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".json.tmp")
-    temporary.write_text(
-        json.dumps(settings.to_dict(), ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    with temporary.open("w", encoding="utf-8") as handle:
+        handle.write(json.dumps(settings.to_dict(), ensure_ascii=False, indent=2) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
     temporary.replace(path)
+    directory = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
     return path
 
 
@@ -202,6 +208,18 @@ def _port(value) -> int:
 
 
 def _location(value, label: str) -> int:
+    if isinstance(value, bool) or value is None:
+        raise ValueError(f"{label} måste vara ett heltal.")
+    if isinstance(value, str):
+        if not re.fullmatch(r"\d+", value.strip()):
+            raise ValueError(f"{label} måste vara ett heltal.")
+        value = int(value.strip())
+    if isinstance(value, float):
+        if not math.isfinite(value) or not value.is_integer():
+            raise ValueError(f"{label} måste vara ett heltal.")
+        value = int(value)
+    if not isinstance(value, int):
+        raise ValueError(f"{label} måste vara ett heltal.")
     number = _number(value, 0, 999, label)
     return int(number)
 
@@ -219,6 +237,8 @@ def _number(value, low: float, high: float, label: str) -> float:
         number = float(value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{label} är ogiltigt.") from exc
+    if not math.isfinite(number):
+        raise ValueError(f"{label} är ogiltigt.")
     if number < low or number > high:
         raise ValueError(f"{label} måste vara mellan {low:g} och {high:g}.")
     return number
