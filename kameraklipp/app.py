@@ -71,6 +71,11 @@ class App:
         self._opened_key: tuple[str, int] | None = None
         self.device_error: str | None = None
         self.before_press = None
+        self._session = 0
+        self._press_inflight = False
+        self._press_thread: threading.Thread | None = None
+        self._settings_lock = threading.Lock()
+        self._settings_generation = 0
         self._sigint_count = 0
         self._handled_sigint = 0
         self._sigterm = False
@@ -154,6 +159,7 @@ class App:
 
     def shutdown(self) -> None:
         with self._lock:
+            self._session += 1
             self.engine.autopilot = False
             self.engine.wait_until = None
             self.engine.armed_at = None
@@ -176,19 +182,50 @@ class App:
         thread = self._audio_thread
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=2)
+        press = self._press_thread
+        if press is not None and press is not threading.current_thread():
+            press.join(timeout=2)
 
     def set_autopilot(self, on: bool) -> dict:
+        message = ""
         with self._lock:
-            lost = self.engine.stopped_by_device
-            self.engine.set_autopilot(bool(on), self.now)
-            if on and lost:
-                self._opened_key = None
-            state = self.engine.autopilot
+            if on:
+                allowed, message = self._arm_check_locked()
+                if not allowed:
+                    self.engine.input_warning = message
+                    state = False
+                else:
+                    self._session += 1
+                    self.engine.set_autopilot(True, self.now)
+                    state = True
+            else:
+                self._session += 1
+                self.engine.set_autopilot(False, self.now)
+                state = False
+            autopilot = self.engine.autopilot
         if not on:
             self.log.event("info", "Autopiloten är av. Inga fler knapptryck.")
-        else:
+        elif state:
             self.log.event("info", "Autopiloten är på.")
-        return {"ok": True, "autopilot": state}
+        return {"ok": (not on) or state, "autopilot": autopilot, "error": message or None}
+
+    def _arm_check_locked(self) -> tuple[bool, str]:
+        """Start only when a source is actually open. Tests that drive advance() have no audio thread."""
+        if self.wav_path is not None or self._audio_thread is None:
+            return True, ""
+        if self._device_is_open_locked():
+            return True, ""
+        if self.settings.audio_device:
+            # Ask the listen loop to try the open again. Do not arm while that is outstanding.
+            self._opened_key = None
+            return False, "Ljudkällan är inte öppen. Appen försöker igen. Starta när den är igång."
+        return False, "Välj en ljudkälla i inställningarna innan du startar."
+
+    def _device_is_open_locked(self) -> bool:
+        live = self._live
+        if live is None or live.error or live.finished:
+            return False
+        return bool(live.active)
 
     def set_mode(self, mode: str, confirm: bool = False) -> dict:
         if mode == "live" and not confirm:
@@ -212,8 +249,16 @@ class App:
         return {"ok": True, "mode": current}
 
     def update_settings(self, data: dict) -> Settings:
-        fresh = settings_from_dict(data)
+        if not isinstance(data, dict):
+            raise ValueError("Inställningarna måste vara ett objekt.")
+        patch = dict(data)
+        camera_enabled = patch.pop("camera_enabled", None)
         with self._lock:
+            merged = self.settings.to_dict()
+            merged.update(patch)
+            if camera_enabled is not None:
+                _apply_camera_enabled(merged, camera_enabled)
+            fresh = settings_from_dict(merged)
             previous = (self.settings.audio_device, self.settings.audio_channel)
             self.settings = fresh
             self.engine.settings = fresh
@@ -223,7 +268,13 @@ class App:
                     self._opened_key = None
                     self.engine.stopped_by_device = False
                     self.engine.device_warning = None
-            save_settings(fresh, self.settings_file)
+            self._settings_generation += 1
+            generation = self._settings_generation
+        with self._settings_lock:
+            with self._lock:
+                current = generation == self._settings_generation
+            if current:
+                save_settings(fresh, self.settings_file)
         return fresh
 
     def test_companion(self, host: str, port: int) -> dict:
@@ -237,37 +288,83 @@ class App:
             self.log.event("fel", f"Test av Companion misslyckades: {result.detail}")
         return {"ok": result.ok, "detail": result.detail, "status": result.status}
 
-    def advance(self, dt: float, level: float) -> None:
-        """Feed one block of audio. At most one Companion press, and only in Live."""
+    def advance(self, dt: float, level: float, *, async_press: bool = False) -> None:
+        """Feed one block of audio. At most one Companion press, and only in Live.
+
+        The live listen loop passes async_press so the POST does not stall the lamp
+        or device-loss detection. A second cut while a press is in flight is dropped,
+        not retried.
+        """
+        records: list[tuple] = []
+        job = None
         with self._lock:
             self.now += dt
             cut = self.engine.update_audio(self.now, level, dt)
-            self._consume_lamp()
-            if cut is None:
+            records.extend(self._lamp_records())
+            if cut is not None:
+                if self.engine.mode != "live" or not self.engine.autopilot:
+                    records.append(_would_record(cut))
+                elif self._press_inflight:
+                    records.append(
+                        ("fel", "Ett tryck pågår redan. Det här klippet skickas inte och görs inte om.", "")
+                    )
+                else:
+                    host, port = self._target_locked()
+                    self._press_inflight = True
+                    job = (cut, host, port, cut.page, cut.row, cut.column, self.press_timeout, self._session)
+        self._write_logs(records)
+        if job is None:
+            return
+        if async_press:
+            thread = threading.Thread(
+                target=self._press_job,
+                args=job,
+                name="kameraklipp-press",
+                daemon=True,
+            )
+            self._press_thread = thread
+            thread.start()
+            return
+        self._press_job(*job)
+
+    def _press_job(self, cut, host, port, page, row, column, timeout, session) -> None:
+        try:
+            hook = self.before_press
+            if hook is not None:
+                hook(self)
+            records: list[tuple] = []
+            send = True
+            with self._lock:
+                if session != self._session or not self.engine.autopilot:
+                    records.append(("fel", "Inget knapptryck: autopiloten slogs av innan trycket.", ""))
+                    send = False
+                elif self.engine.mode != "live":
+                    records.append(_would_record(cut))
+                    send = False
+            self._write_logs(records)
+            if not send:
                 return
-            if self.engine.mode != "live" or not self.engine.autopilot:
-                self._log_would(cut)
-                return
-            host, port = self._target_locked()
-            page, row, column = cut.page, cut.row, cut.column
-            timeout = self.press_timeout
-        hook = self.before_press
-        if hook is not None:
-            hook(self)
-        with self._lock:
-            if not self.engine.autopilot:
-                self.log.event("fel", "Inget knapptryck: autopiloten slogs av innan trycket.")
-                return
-            if self.engine.mode != "live":
-                self._log_would(cut)
-                return
-        result = press_button(host, port, page, row, column, timeout=timeout)
-        with self._lock:
-            self.engine.note_companion(result.ok, result.detail)
-            if result.ok:
-                self._log_cut(cut)
-            else:
-                self._log_failure(cut, result.detail)
+            result = press_button(host, port, page, row, column, timeout=timeout)
+            records = []
+            with self._lock:
+                if session != self._session:
+                    records.append(
+                        (
+                            "fel",
+                            "Ett tryck hann iväg efter att autopiloten startats om. Det räknas inte in i den nya omgången.",
+                            "",
+                        )
+                    )
+                elif result.ok:
+                    self.engine.note_companion(True, result.detail)
+                    records.append(_cut_record(cut))
+                else:
+                    self.engine.note_companion(False, result.detail)
+                    records.extend(_failure_records(cut, result.detail, self.engine.stopped_by_companion))
+            self._write_logs(records)
+        finally:
+            with self._lock:
+                self._press_inflight = False
 
     def status(self) -> dict:
         with self._lock:
@@ -423,43 +520,57 @@ class App:
                     live = LiveInput(device, channel)
                     live.start()
                 except Exception as exc:
-                    self._mark_device_lost(str(exc))
-                    self._opened_key = key
+                    self._mark_device_lost(str(exc), key)
                     self._sleep_unless_stopped(0.5)
                     continue
-                self._live = live
-                self._opened_key = key
-                self.device_error = None
+                with self._lock:
+                    if (self.settings.audio_device, self.settings.audio_channel) != key:
+                        live.stop()
+                        self._opened_key = None
+                        continue
+                    self._live = live
+                    self._opened_key = key
+                    self.device_error = None
+                    self.engine.stopped_by_device = False
+                    self.engine.device_warning = None
             live = self._live
             if live is not None and (live.error or live.finished or not live.active):
                 detail = live.error or "Ljudkällan försvann"
                 self._close_live()
-                self._mark_device_lost(detail)
+                self._mark_device_lost(detail, key)
                 self._sleep_unless_stopped(0.5)
                 continue
             now = time.monotonic()
             dt = now - last
             last = now
             if live is None:
+                with self._lock:
+                    armed = self.engine.autopilot
+                if armed:
+                    self._mark_device_lost(self.device_error or "Ingen ljudkälla är öppen.", key)
                 level = 0.0
             else:
                 level, _meter = live.consume()
             if dt > 0:
-                self.advance(dt, level)
+                self.advance(dt, level, async_press=True)
             self._sleep_unless_stopped(0.05)
 
     def _audio_thread_failed(self, exc: Exception) -> None:
-        self.log.event("fel", f"Ljudtråden stannade: {exc}. Inga fler knapptryck.")
         with self._lock:
+            self._session += 1
             self.engine.autopilot = False
             self.engine.wait_until = None
             self.engine.armed_at = None
+        self.log.event("fel", f"Ljudtråden stannade: {exc}. Inga fler knapptryck.")
 
-    def _mark_device_lost(self, detail: str) -> None:
+    def _mark_device_lost(self, detail: str, key) -> None:
         self.device_error = detail
         with self._lock:
             already = self.engine.stopped_by_device and self.engine.device_warning
             self.engine.note_device_lost(detail)
+            # Set the key in this same section. Nothing after the log may assign it again,
+            # or a Start during the log would be overwritten and leave autopilot pressing.
+            self._opened_key = key
         if not already:
             self.log.event("fel", f"Appen har stannat: ljudet saknas. {detail}")
 
@@ -473,41 +584,69 @@ class App:
         if seconds > 0:
             self._stopped.wait(seconds)
 
-    def _consume_lamp(self) -> None:
+    def _lamp_records(self) -> list[tuple]:
         event = self.engine.lamp_event
         self.engine.lamp_event = None
         if event is None:
-            return
-        _previous, lamp = event
+            return []
+        previous, lamp = event
         if lamp == "orange":
-            self.log.event("signal", "Signallampa orange: signalen har varit noll.")
+            text = "Signallampa orange: signalen har varit noll."
         elif lamp == "red":
-            self.log.event("signal", "Signallampa röd: Ingen signal.")
-        elif lamp == "green" and _previous in ("orange", "red"):
-            self.log.event("signal", "Signallampa grön: signalen är tillbaka.")
+            text = "Signallampa röd: Ingen signal."
+        elif lamp == "green" and previous in ("orange", "red"):
+            text = "Signallampa grön: signalen är tillbaka."
         elif lamp == "green":
-            self.log.event("signal", "Signallampa grön: signal aktiv.")
+            text = "Signallampa grön: signal aktiv."
+        else:
+            return []
+        return [("signal", text, "")]
 
-    def _log_would(self, cut) -> None:
-        self.log.event("repetition", cut_phrase(cut, would=True), f"[knapp {cut.page}/{cut.row}/{cut.column}]")
-
-    def _log_cut(self, cut) -> None:
-        self.log.event("live", cut_phrase(cut, would=False), f"[knapp {cut.page}/{cut.row}/{cut.column}]")
-
-    def _log_failure(self, cut, detail: str) -> None:
-        seconds = int(round(cut.seconds_since_previous))
-        self.log.event(
-            "fel",
-            f"Companion: {detail}. Klipp till kamera {cut.number} efter {seconds} s gjordes inte om.",
-            f"[knapp {cut.page}/{cut.row}/{cut.column}]",
-        )
-        if self.engine.stopped_by_companion:
-            self.log.event("fel", "Autopiloten är avstängd efter två misslyckade tryck i rad. Inga fler tryck görs.")
+    def _write_logs(self, records: list[tuple]) -> None:
+        for kind, display, extra in records:
+            self.log.event(kind, display, extra)
 
     def _target_locked(self) -> tuple[str, int]:
         if self.companion_override is not None:
             return self.companion_override
         return self.settings.companion_host, self.settings.companion_port
+
+
+def _would_record(cut) -> tuple:
+    return ("repetition", cut_phrase(cut, would=True), f"[knapp {cut.page}/{cut.row}/{cut.column}]")
+
+
+def _cut_record(cut) -> tuple:
+    return ("live", cut_phrase(cut, would=False), f"[knapp {cut.page}/{cut.row}/{cut.column}]")
+
+
+def _failure_records(cut, detail: str, stopped: bool) -> list[tuple]:
+    seconds = int(round(cut.seconds_since_previous))
+    records = [
+        (
+            "fel",
+            f"Companion: {detail}. Klipp till kamera {cut.number} efter {seconds} s gjordes inte om.",
+            f"[knapp {cut.page}/{cut.row}/{cut.column}]",
+        )
+    ]
+    if stopped:
+        records.append(("fel", "Autopiloten är avstängd efter två misslyckade tryck i rad. Inga fler tryck görs.", ""))
+    return records
+
+
+def _apply_camera_enabled(merged: dict, patch) -> None:
+    if not isinstance(patch, dict):
+        raise ValueError("Kameran är ogiltig.")
+    index = patch.get("index")
+    enabled = patch.get("enabled")
+    if isinstance(index, bool) or not isinstance(index, int):
+        raise ValueError("Kameran är ogiltig.")
+    cameras = merged.get("cameras")
+    if not isinstance(cameras, list) or index < 0 or index >= len(cameras):
+        raise ValueError("Kameran finns inte.")
+    if not isinstance(enabled, bool):
+        raise ValueError("Kameran ska vara med eller inte.")
+    cameras[index]["enabled"] = enabled
 
 
 def lan_ip() -> str | None:
