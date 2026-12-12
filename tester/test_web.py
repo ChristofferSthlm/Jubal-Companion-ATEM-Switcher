@@ -47,7 +47,10 @@ class WebTests(AppCase):
         self.assertTrue(payload["ok"])
         self.assertEqual(app.engine.mode, "live")
         code, payload = post(app.port, "/api/autopilot", {"on": True})
-        self.assertTrue(payload["autopilot"])
+        self.assertEqual(code, 200)
+        self.assertFalse(payload["ok"])
+        self.assertFalse(payload["autopilot"])
+        self.assertIn("ljudkälla", payload["error"])
         code, payload = post(app.port, "/api/autopilot", {"on": False})
         self.assertFalse(app.engine.autopilot)
 

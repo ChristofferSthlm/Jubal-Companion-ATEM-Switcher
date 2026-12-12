@@ -18,13 +18,15 @@ Använd inte den gamla Python som följde med äldre macOS.
 
 1. Lägg mappen där du vill ha den, till exempel i Dokument.
 2. Dubbelklicka på `Starta.command`.
-3. Terminal öppnas. Första gången skapas en verktygslåda och tilläggen hämtas. Det kräver nätverk och kan ta en stund. Du behöver inte skriva något.
+3. Terminal öppnas. Första gången skapas en verktygslåda och tilläggen hämtas. Det kräver nätverk och kan ta en stund. Du behöver inte skriva något. Om verktygslådan blev halvklar (till exempel att nätverket dog mitt i) försöker nästa start hämta tilläggen igen. Står det ett fel i Terminal väntar fönstret på att du trycker retur, så texten hinner läsas.
 4. Om macOS säger att filen inte kan öppnas: högerklicka på `Starta.command`, välj Öppna, och bekräfta.
+5. Om du fick programmet som en zip-fil och dubbelklick inte öppnar Terminal alls, kan filen ha tappat sin körbarhet när den packades upp. Öppna Terminal, gå till mappen och skriv `chmod +x Starta.command`. Dubbelklicka sedan igen.
 
-När programmet är igång skriver Terminal två länkar:
+När programmet är igång skriver Terminal länkarna:
 
 - en för den här Macen, `http://localhost:8080`
-- en för iPaden, med Macens adress i nätverket
+- en för iPaden, med Macens sifferadress i nätverket
+- ett namn som slutar på `.local`, till exempel `http://din-mac.local:8080`. Det kan fungera på iPaden även om sifferadressen ändras efter en omstart. Det är inte säkert att iPadens Safari hittar `.local`-namnet, så QR-koden använder sifferadressen.
 
 QR-koden för iPad-länken visas på webbsidan, inte i Terminal. Öppna sidan på Macen och skanna koden med iPaden.
 
@@ -64,7 +66,7 @@ Programmet startar alltid **av** och i **Repetition**.
 - **Repetition** räknar ut klippen och skriver dem i klipploggen. Ingenting skickas till Companion. Prova alltid här först.
 - **Live** trycker på knapparna. Bytet sker i sändningen. Du måste bekräfta bytet till Live.
 - **Starta autopilot** sätter igång klippen. **Stoppa autopilot** gör att appen slutar trycka, så att du kan ta över på mixern själv.
-- Klippen kommer med 8–25 sekunders mellanrum som grund. När musiken är stark blir mellanrummet kortare. Känsligheten ställer du in själv.
+- Klippen kommer med 8–25 sekunders mellanrum som grund. När musiken är stark blir mellanrummet kortare. Känsligheten ställer du in själv. Om ingen volymtopp kommer kan klippet dröja ungefär 2 sekunder längre än det längsta intervallet. Då står det "på tid" i loggen.
 - Taktslag och knappen Återgå till volymtoppar syns, men de är avstängda. De kommer i version 1.2.
 - Signallampan är grön när det finns ljud. Den blir orange när signalen varit helt noll i några sekunder (3 som standard), och röd med texten **Ingen signal** efter mer än en minut. Appen fortsätter att klippa, och varningsraden säger till om du behöver kolla ljudet.
 - Om Companion inte svarar visas det i varningsraden och i loggen. Ett misslyckat klipp görs inte om. Efter två missar i rad stängs autopiloten av.

@@ -344,15 +344,21 @@ async function tick() {
   }
 }
 
-async function savePartial(partial) {
-  if (!latest || $("dialog").open) return;
-  const data = await post("/api/settings", Object.assign({}, latest.settings, partial));
-  $("panel-error").textContent = data._ok ? "" : (data.error || "Kunde inte spara.");
+let saveQueue = Promise.resolve();
+function savePartial(partial) {
+  if ($("dialog").open) return;
+  saveQueue = saveQueue.then(() => savePartialNow(partial)).catch(() => {});
+}
+async function savePartialNow(partial) {
+  const data = await post("/api/settings", partial);
+  if (!data._ok) $("panel-error").textContent = data.error || "Kunde inte spara.";
+  else $("panel-error").textContent = "";
 }
 
 $("go").addEventListener("click", async () => {
   if (!latest) return;
-  await post("/api/autopilot", {on: !latest.autopilot});
+  const data = await post("/api/autopilot", {on: !latest.autopilot});
+  $("panel-error").textContent = data.ok === false && data.error ? data.error : "";
   tick();
 });
 $("repetition").addEventListener("click", async () => {
@@ -374,9 +380,9 @@ $("sensitivity").addEventListener("change", () => savePartial({sensitivity: Numb
 $("tiles").addEventListener("change", (event) => {
   const input = event.target;
   if (!input.dataset || input.dataset.cam == null || !latest) return;
-  const cameras = latest.settings.cameras.map((camera) => Object.assign({}, camera));
-  cameras[Number(input.dataset.cam)].enabled = input.checked;
-  savePartial({cameras});
+  savePartial({
+    camera_enabled: {index: Number(input.dataset.cam), enabled: input.checked}
+  });
 });
 
 function fillCameras() {

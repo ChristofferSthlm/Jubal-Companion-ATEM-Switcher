@@ -29,6 +29,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def install_signals(app: App) -> None:
+    signal.signal(signal.SIGINT, lambda *_args: app.note_sigint())
+    signal.signal(signal.SIGTERM, lambda *_args: app.note_sigterm())
+    # Closing the Terminal window sends SIGHUP. Stop the same way as SIGTERM.
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, lambda *_args: app.note_sigterm())
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if args.wav_channel < 1:
@@ -49,8 +57,7 @@ def main(argv: list[str] | None = None) -> int:
         seed=args.seed,
         port=args.port,
     )
-    signal.signal(signal.SIGINT, lambda *_args: app.note_sigint())
-    signal.signal(signal.SIGTERM, lambda *_args: app.note_sigterm())
+    install_signals(app)
     try:
         app.start()
         app.print_banner()
