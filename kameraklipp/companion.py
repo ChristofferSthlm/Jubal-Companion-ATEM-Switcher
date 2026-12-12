@@ -8,6 +8,7 @@ timeout. Nothing in this module tries the same press again.
 
 from __future__ import annotations
 
+import json
 import re
 import threading
 from dataclasses import dataclass
@@ -16,6 +17,8 @@ from urllib import error, request
 
 DEFAULT_TIMEOUT = 1.5
 _PRESS_PATH = re.compile(r"^/api/location/(\d+)/(\d+)/(\d+)/press$")
+# Ignore http_proxy. Companion is on this machine, and a proxy must not see the presses.
+_OPENER = request.build_opener(request.ProxyHandler({}))
 
 
 @dataclass
@@ -34,19 +37,19 @@ def press_button(host: str, port: int, page: int, row: int, column: int, timeout
         method="POST",
         headers={"Content-Type": "text/plain; charset=utf-8"},
     )
-    return _open(call, timeout, success_body="ok")
+    return _open(call, timeout, kind="press")
 
 
 def test_connection(host: str, port: int, timeout: float = DEFAULT_TIMEOUT) -> PressResult:
     """Ask Companion for its connection list. Exactly one attempt. Does not press a button."""
     url = f"http://{host}:{int(port)}/api/connections"
     call = request.Request(url, method="GET")
-    return _open(call, timeout, success_body=None)
+    return _open(call, timeout, kind="connections")
 
 
-def _open(call: request.Request, timeout: float, success_body: str | None) -> PressResult:
+def _open(call: request.Request, timeout: float, kind: str) -> PressResult:
     try:
-        with request.urlopen(call, timeout=timeout) as response:
+        with _OPENER.open(call, timeout=timeout) as response:
             status = getattr(response, "status", None)
             body = response.read(8192).decode("utf-8", "replace").strip()
     except error.HTTPError as exc:
@@ -55,10 +58,27 @@ def _open(call: request.Request, timeout: float, success_body: str | None) -> Pr
         return PressResult(False, None, "Companion svarade inte")
     if status == 204 or "no control" in body.lower():
         return PressResult(False, status, "204 No control")
-    if status == 200 and (success_body is None or body == success_body):
-        detail = "ansluten" if success_body is None else "ok"
-        return PressResult(True, 200, detail)
+    if kind == "press" and status == 200 and body == "ok":
+        return PressResult(True, 200, "ok")
+    if kind == "connections" and status == 200 and _looks_like_connections(body):
+        return PressResult(True, 200, "ansluten")
+    if kind == "connections":
+        return PressResult(False, status, "Svaret kom inte från Companion")
     return PressResult(False, status, body or f"HTTP {status}")
+
+
+def _looks_like_connections(body: str) -> bool:
+    """Companion 5.1 answers GET /api/connections with a JSON list of connection objects."""
+    try:
+        payload = json.loads(body) if body else None
+    except json.JSONDecodeError:
+        return False
+    if not isinstance(payload, list):
+        return False
+    for item in payload:
+        if not isinstance(item, dict) or "id" not in item or "label" not in item:
+            return False
+    return True
 
 
 class MockCompanion:
