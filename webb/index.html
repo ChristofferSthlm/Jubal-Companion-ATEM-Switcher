@@ -99,6 +99,8 @@
   .level-hold { position: absolute; top: 2px; bottom: 2px; width: 2px; background: #f4f1e8; left: 0; }
   .level-marks { position: relative; height: 16px; margin-top: 2px; }
   .level-marks span { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--muted); }
+  .peak-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .peak-head span { color: var(--muted); font-size: 13px; }
   .peak-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin-top: 8px; }
   .peak-track { position: relative; height: 14px; background: #0c0e0b; border: 1px solid var(--line); border-radius: 6px; }
   .mark { position: absolute; top: -3px; bottom: -3px; width: 2px; }
@@ -156,11 +158,12 @@
       overflow: hidden;
       gap: 8px;
       grid-template-columns: 1.05fr 0.95fr;
-      grid-template-rows: auto minmax(0, 1fr) auto minmax(72px, 14vh);
+      grid-template-rows: auto minmax(0, 1fr) auto auto minmax(64px, 12vh);
       grid-template-areas:
         "modes modes"
         "now pilot"
         "cams pilot"
+        "meters meters"
         "log log";
     }
     .modes { grid-area: modes; margin: 0; }
@@ -187,13 +190,34 @@
     .check { min-height: 32px; }
     .laters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .later { margin: 0; min-height: 40px; padding: 4px 8px; font-size: 14px; }
+    #meters {
+      grid-area: meters;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 8px 12px;
+      align-items: start;
+    }
     .level-wrap { margin-top: 0; }
-    .level-track { height: 16px; }
+    .level-track, .peak-track { height: 18px; }
+    .peak-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .peak-head span { color: var(--muted); font-size: 13px; }
     .peak-key { display: none; }
     #cams { grid-area: cams; padding: 8px 12px; }
     .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-    .tile { min-height: 52px; padding: 6px 8px; }
-    .tile .num { font-size: 18px; }
+    .tile {
+      display: flex;
+      flex-flow: row nowrap;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 4px 8px;
+      white-space: nowrap;
+    }
+    .tile .num { grid-row: auto; font-size: 16px; flex: none; }
+    .tile > span:nth-child(2) { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    #cams .check { min-height: 0; flex: none; gap: 4px; font-size: 13px; white-space: nowrap; }
+    #cams .rot { display: none; }
     #log-section {
       grid-area: log;
       min-height: 0;
@@ -260,22 +284,6 @@
         <button type="button" class="later" disabled>Taktslag<small>kommer i 1.2</small></button>
         <button type="button" class="later" disabled>Återgå till volymtoppar<small>kommer i 1.2</small></button>
       </div>
-      <div class="level-wrap">
-        <div class="level-head"><span>Nivå</span><span id="level-readout">– dBFS</span></div>
-        <div class="level-track" id="level-track">
-          <div class="level-clip" id="level-clip"><div class="level-fill" id="level-fill"></div></div>
-          <div class="level-hold" id="level-hold"></div>
-        </div>
-        <div class="level-marks" id="level-marks"></div>
-        <div class="peak-row">
-          <div class="peak-track" id="peak-track">
-            <div class="mark base" id="mark-base" title="Medel"></div>
-            <div class="mark thr" id="mark-thr" title="Tröskel"></div>
-          </div>
-          <div class="peak-lamp" id="peak-lamp" title="Volymtopp"></div>
-        </div>
-        <p class="peak-key">Blå stapel: medel. Vit stapel: tröskel. Lampan blinkar på en topp.</p>
-      </div>
       <p id="signal-caption">Väntar på ljud</p>
       <p class="error" id="panel-error"></p>
     </section>
@@ -283,6 +291,25 @@
   <section id="cams">
     <h2>Kameror i rotation</h2>
     <div class="tiles" id="tiles"></div>
+  </section>
+  <section id="meters">
+    <div class="level-wrap">
+      <div class="level-head"><span>Nivå</span><span id="level-readout">– dBFS</span></div>
+      <div class="level-track" id="level-track">
+        <div class="level-clip" id="level-clip"><div class="level-fill" id="level-fill"></div></div>
+        <div class="level-hold" id="level-hold"></div>
+      </div>
+      <div class="level-marks" id="level-marks"></div>
+    </div>
+    <div>
+      <div class="peak-head"><span>Toppar</span><div class="peak-lamp" id="peak-lamp" title="Volymtopp"></div></div>
+      <div class="peak-track" id="peak-track">
+        <div class="mark base" id="mark-base" title="Medel"></div>
+        <div class="mark thr" id="mark-thr" title="Tröskel"></div>
+      </div>
+      <div class="level-marks" id="peak-marks"></div>
+      <p class="peak-key">Blå stapel: medel. Vit stapel: tröskel. Lampan blinkar på en topp.</p>
+    </div>
   </section>
   <section id="log-section">
     <h2>Klipplogg</h2>
@@ -412,7 +439,7 @@ function render(status) {
     const active = camera.active ? " active" : "";
     return `<label class="tile${active}"><span class="num">${String(camera.number).padStart(2, "0")}</span>`
       + `<span>${esc(camera.name)}</span>`
-      + `<span class="check"><input type="checkbox" data-cam="${camera.number - 1}" ${camera.enabled ? "checked" : ""} ${dialogOpen ? "disabled" : ""}> i rotation</span></label>`;
+      + `<span class="check"><input type="checkbox" data-cam="${camera.number - 1}" ${camera.enabled ? "checked" : ""} ${dialogOpen ? "disabled" : ""} title="I rotation"><span class="rot">i rotation</span></span></label>`;
   }).join("");
   if ($("tiles").dataset.html !== tiles) {
     $("tiles").dataset.html = tiles;
@@ -641,11 +668,12 @@ function dbToPct(db) {
   return ((clamped - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100;
 }
 (function placeMarks() {
-  const box = $("level-marks");
-  box.innerHTML = MARKS.map((mark) => {
+  const html = MARKS.map((mark) => {
     const label = mark === 0 ? "0" : String(mark);
     return `<span style="left:${dbToPct(mark)}%">${label}</span>`;
   }).join("");
+  $("level-marks").innerHTML = html;
+  $("peak-marks").innerHTML = html;
 })();
 let shownDb = SCALE_MIN;
 let holdDb = SCALE_MIN;

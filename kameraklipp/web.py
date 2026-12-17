@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -136,4 +137,7 @@ def make_handler(app):
 
 def _svg(url: str) -> bytes:
     code = segno.make(url, error="m")
-    return code.svg_inline(scale=6, border=2, dark="#14160f", light="#f4f1ea").encode("utf-8")
+    buffer = io.BytesIO()
+    # save() includes the SVG namespace, which an <img> needs in order to paint the code.
+    code.save(buffer, kind="svg", scale=6, border=2, dark="#14160f", light="#f4f1ea")
+    return buffer.getvalue()
