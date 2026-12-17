@@ -54,6 +54,8 @@ class Engine:
         self.seen_signal = False
         self.silence_for = 0.0
         self.level = 0.0
+        self.level_window_peak = 0.0
+        self.peak_latched = False
         self.envelope = 0.0
         self.baseline = 0.0
         self.wait_until: float | None = None
@@ -149,8 +151,12 @@ class Engine:
         if dt < 0:
             dt = 0.0
         self.level = 0.0 if level < 0 else float(level)
+        if self.level > self.level_window_peak:
+            self.level_window_peak = self.level
         self._follow(self.level, dt)
         self._update_lamp(dt)
+        if self.is_peak(self.level):
+            self.peak_latched = True
         if not self.autopilot or self.stopped_by_device or self.stopped_by_companion:
             return None
         enabled = [camera for camera in self.settings.cameras if camera.enabled]
@@ -178,7 +184,7 @@ class Engine:
     def _reason(self, now: float) -> str | None:
         if not self.settings.audio_guided:
             return "på tid"
-        if self._is_peak(self.level):
+        if self.is_peak(self.level):
             return "på volymtopp"
         if self.armed_at is None:
             self.armed_at = now
@@ -186,15 +192,27 @@ class Engine:
             return "på tid"
         return None
 
-    def _is_peak(self, level: float) -> bool:
+    def is_peak(self, level: float) -> bool:
+        """The one peak rule. Cutting and the page both use this."""
         if level <= SILENCE_THRESHOLD:
             return False
+        return level >= self.peak_threshold()
+
+    def peak_threshold(self) -> float:
+        """Linear amplitude a block must reach. max(floor, baseline × ratio)."""
         sensitivity = _sensitivity(self.settings.sensitivity)
         floor = 0.08 - 0.06 * sensitivity
         ratio = 1.6 - 0.4 * sensitivity
-        if level < floor:
-            return False
-        return level >= self.baseline * ratio
+        return max(floor, self.baseline * ratio)
+
+    def take_meter_window(self) -> tuple[float, float, bool]:
+        """Latest level, loudest block since last read, and whether a peak happened."""
+        latest = self.level
+        peak = self.level_window_peak
+        flashed = self.peak_latched
+        self.level_window_peak = latest
+        self.peak_latched = False
+        return latest, peak, flashed
 
     def _follow(self, level: float, dt: float) -> None:
         if dt <= 0:
@@ -269,6 +287,14 @@ class Engine:
                 self.lamp_text = "Väntar på ljud"
         if self.lamp != previous:
             self.lamp_event = (previous, self.lamp)
+
+
+def linear_to_db(level: float) -> float:
+    if level <= 1e-8:
+        return -90.0
+    if level > 1.0:
+        level = 1.0
+    return 20.0 * math.log10(level)
 
 
 def _sensitivity(value) -> float:

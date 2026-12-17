@@ -22,7 +22,7 @@ from kameraklipp.audio import (
     read_wav,
 )
 from kameraklipp.companion import DEFAULT_TIMEOUT, press_button, test_connection
-from kameraklipp.engine import Engine, cut_phrase
+from kameraklipp.engine import Engine, cut_phrase, linear_to_db
 from kameraklipp.logbook import LogBook
 from kameraklipp.settings import Settings, load_settings, log_dir, save_settings, settings_from_dict, settings_path
 
@@ -389,6 +389,8 @@ class App:
                         "active": engine.current is not None and engine.current.number == index,
                     }
                 )
+            latest, window_peak, flashed = engine.take_meter_window()
+            threshold = engine.peak_threshold()
             companion_text = "ej testad"
             if engine.companion_ok is True:
                 companion_text = "ansluten"
@@ -401,7 +403,14 @@ class App:
                 "lamp": engine.lamp,
                 "lamp_text": engine.lamp_text,
                 "warning": engine.banner(),
-                "level": engine.level,
+                "level": latest,
+                "meter": {
+                    "db": round(linear_to_db(latest), 1),
+                    "peak_db": round(linear_to_db(window_peak), 1),
+                    "baseline_db": round(linear_to_db(engine.baseline), 1),
+                    "threshold_db": round(linear_to_db(threshold), 1),
+                    "is_peak": flashed,
+                },
                 "companion_ok": engine.companion_ok,
                 "companion_text": companion_text,
                 "companion_detail": engine.companion_detail,

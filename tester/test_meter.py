@@ -1,0 +1,45 @@
+"""The level meter and the peak marks share the engine's one peak rule."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from kameraklipp.engine import linear_to_db
+from kameraklipp.settings import Settings
+
+from support import AppCase
+
+
+class MeterTests(AppCase):
+    def test_a_peak_is_reported_while_autopilot_is_off(self) -> None:
+        app = self.make(Settings())
+        self.assertFalse(app.engine.autopilot)
+        for _ in range(10):
+            app.advance(0.05, 0.01)
+        quiet = app.status()["meter"]
+        self.assertFalse(quiet["is_peak"])
+        self.assertAlmostEqual(quiet["threshold_db"], round(linear_to_db(app.engine.peak_threshold()), 1))
+        app.advance(0.05, 0.4)
+        loud = app.status()["meter"]
+        self.assertTrue(loud["is_peak"])
+        self.assertTrue(app.engine.is_peak(0.4))
+        self.assertGreaterEqual(loud["peak_db"], loud["db"])
+        self.assertAlmostEqual(loud["threshold_db"], round(linear_to_db(app.engine.peak_threshold()), 1))
+        self.assertAlmostEqual(loud["baseline_db"], round(linear_to_db(app.engine.baseline), 1))
+        self.assertFalse(app.status()["meter"]["is_peak"])
+
+    def test_the_cut_uses_the_same_peak_helper(self) -> None:
+        settings = Settings()
+        settings.interval_min = 1
+        settings.interval_max = 1
+        settings.audio_guided = True
+        app = self.make(settings)
+        app.engine.set_autopilot(True, 0)
+        app.advance(1.0, 0.01)
+        self.assertFalse(app.engine.is_peak(0.01))
+        app.advance(0.05, 0.5)
+        self.assertTrue(app.engine.is_peak(0.5))
+        self.assertTrue(any("på volymtopp" in line for line in app.log.displays()))

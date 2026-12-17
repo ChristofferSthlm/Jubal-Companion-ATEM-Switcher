@@ -1,4 +1,8 @@
 .venv/
+# The owner's worship recording. It may be copyrighted and must not be committed.
+lovsang.mp3
+lovsang.wav
+lovsang-*.wav
 __pycache__/
 *.py[cod]
 .DS_Store
