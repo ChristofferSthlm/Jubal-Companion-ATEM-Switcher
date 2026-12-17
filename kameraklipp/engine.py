@@ -246,7 +246,8 @@ class Engine:
         """True once the last 15 s contain music we can measure against.
 
         A soft verse never reaches the old absolute floor. It still counts
-        once the window has held it for about a second, so those peaks work.
+        once the baseline has come within about 3 dB of that verse, so the
+        peak lamp does not blink while the baseline is still catching up.
         A single returning block does not.
         """
         if self.level_15 <= SILENCE_THRESHOLD:
@@ -257,7 +258,13 @@ class Engine:
             return False
         span = self._blocks[-1][0] - self._blocks[0][0]
         musical = sum(1 for _when, level in self._blocks if level > SILENCE_THRESHOLD)
-        return span >= 0.9 and musical >= 10
+        if span < 0.9 or musical < 10:
+            return False
+        # About 3 dB. Also require the baseline's own ratio to clear the
+        # recent level, so the handoff itself is not counted as a peak.
+        close = self.baseline >= self.level_15 * (10.0 ** (-3.0 / 20.0))
+        ratio = 1.6 - 0.4 * _sensitivity(self.settings.sensitivity)
+        return close and self.baseline * ratio > self.level_15
 
     def _follow(self, now: float, level: float, dt: float) -> None:
         if dt <= 0:

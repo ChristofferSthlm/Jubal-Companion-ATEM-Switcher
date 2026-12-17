@@ -157,6 +157,15 @@ class FloorWindowTests(AppCase):
         bed = 10 ** (-34 / 20)
         self.assertFalse(engine.is_peak(bed))
 
+    def test_a_steady_quiet_bed_is_not_a_peak_in_the_first_three_seconds(self) -> None:
+        engine = self._engine()
+        bed = 10 ** (-34 / 20)
+        now = 0.0
+        while now < 3.0 - 1e-9:
+            now += 0.05
+            engine.update_audio(now, bed, 0.05)
+            self.assertFalse(engine.is_peak(bed))
+
     def test_the_first_block_after_a_rest_is_not_logged_as_a_peak(self) -> None:
         engine = self._engine()
         now = _feed(engine, 0.0, 8.0, 0.2)
