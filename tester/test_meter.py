@@ -18,7 +18,7 @@ class MeterTests(AppCase):
         app = self.make(Settings())
         self.assertFalse(app.engine.autopilot)
         for _ in range(10):
-            app.advance(0.05, 0.01)
+            app.advance(0.05, 0.001)
         quiet = app.status()["meter"]
         self.assertFalse(quiet["is_peak"])
         self.assertAlmostEqual(quiet["threshold_db"], round(linear_to_db(app.engine.peak_threshold()), 1))
@@ -38,8 +38,8 @@ class MeterTests(AppCase):
         settings.audio_guided = True
         app = self.make(settings)
         app.engine.set_autopilot(True, 0)
-        app.advance(1.0, 0.01)
-        self.assertFalse(app.engine.is_peak(0.01))
+        app.advance(1.0, 0.001)
+        self.assertFalse(app.engine.is_peak(0.001))
         app.advance(0.05, 0.5)
         self.assertTrue(app.engine.is_peak(0.5))
         self.assertTrue(any("på volymtopp" in line for line in app.log.displays()))

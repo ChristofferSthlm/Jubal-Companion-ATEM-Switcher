@@ -15,6 +15,10 @@ SILENCE_THRESHOLD = 1e-4
 RED_AFTER_SECONDS = 60.0
 GRACE_SECONDS = 2.0
 FAILURES_BEFORE_STOP = 2
+# How fast the music's own level is followed. The peak floor hangs off this.
+LEVEL_WINDOW_SECONDS = 15.0
+# Hiss and room noise sit under this. They are not music, so the floor never drops below it.
+NOISE_FLOOR_DB = -48.0
 
 
 @dataclass
@@ -58,6 +62,7 @@ class Engine:
         self.peak_latched = False
         self.envelope = 0.0
         self.baseline = 0.0
+        self.level_15 = 0.0
         self.wait_until: float | None = None
         self.armed_at: float | None = None
         self.last_cut_at: float | None = None
@@ -198,12 +203,22 @@ class Engine:
             return False
         return level >= self.peak_threshold()
 
+    def peak_floor(self) -> float:
+        """Floor under the last 15 s of music, never down in the hiss."""
+        sensitivity = _sensitivity(self.settings.sensitivity)
+        margin_db = 6.0 + 12.0 * sensitivity
+        noise = 10.0 ** (NOISE_FLOOR_DB / 20.0)
+        if self.level_15 <= SILENCE_THRESHOLD:
+            relative = noise
+        else:
+            relative = self.level_15 * (10.0 ** (-margin_db / 20.0))
+        return max(SILENCE_THRESHOLD, noise, relative)
+
     def peak_threshold(self) -> float:
         """Linear amplitude a block must reach. max(floor, baseline × ratio)."""
         sensitivity = _sensitivity(self.settings.sensitivity)
-        floor = 0.08 - 0.06 * sensitivity
         ratio = 1.6 - 0.4 * sensitivity
-        return max(floor, self.baseline * ratio)
+        return max(self.peak_floor(), self.baseline * ratio)
 
     def take_meter_window(self) -> tuple[float, float, bool]:
         """Latest level, loudest block since last read, and whether a peak happened."""
@@ -219,8 +234,10 @@ class Engine:
             return
         envelope_gain = 1.0 - math.exp(-dt / 0.5)
         baseline_gain = 1.0 - math.exp(-dt / 1.5)
+        slow_gain = 1.0 - math.exp(-dt / LEVEL_WINDOW_SECONDS)
         self.envelope += envelope_gain * (level - self.envelope)
         self.baseline += baseline_gain * (level - self.baseline)
+        self.level_15 += slow_gain * (level - self.level_15)
 
     def _schedule(self, now: float) -> None:
         low = float(self.settings.interval_min)
@@ -229,7 +246,8 @@ class Engine:
             low, high = high, low
         if self.settings.audio_guided:
             sensitivity = _sensitivity(self.settings.sensitivity)
-            loud = self.envelope / 0.4
+            reference = self.level_15 if self.level_15 > SILENCE_THRESHOLD else SILENCE_THRESHOLD
+            loud = self.envelope / reference
             if loud < 0.0:
                 loud = 0.0
             elif loud > 1.0:

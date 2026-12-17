@@ -66,7 +66,8 @@ Programmet startar alltid **av** och i **Repetition**.
 - **Repetition** räknar ut klippen och skriver dem i klipploggen. Ingenting skickas till Companion. Prova alltid här först.
 - **Live** trycker på knapparna. Bytet sker i sändningen. Du måste bekräfta bytet till Live.
 - **Starta autopilot** sätter igång klippen. **Stoppa autopilot** gör att appen slutar trycka, så att du kan ta över på mixern själv.
-- Klippen kommer med 8–25 sekunders mellanrum som grund. När musiken är stark blir mellanrummet kortare. Känsligheten ställer du in själv. Om ingen volymtopp kommer kan klippet dröja ungefär 2 sekunder längre än det längsta intervallet. Då står det "på tid" i loggen.
+- Klippen kommer med 8–25 sekunders mellanrum som grund. När musiken är starkare än den senaste stunden blir mellanrummet kortare. Känsligheten ställer du in själv. Om ingen volymtopp kommer kan klippet dröja ungefär 2 sekunder längre än det längsta intervallet. Då står det "på tid" i loggen.
+- Nivåmätaren visar ljudet i dBFS. Grönt är under −18, gult mellan −18 och −6, rött över −6. Under den ser du var motorn lägger tröskeln. Tröskeln följer de senaste 15 sekundernas musik: i en svag sång ligger den lägre, i en stark högre. Brus och väsning räknas inte som musik. Lampan bredvid blinkar när motorn hör en topp, även när autopiloten är av, så du kan prova känsligheten först.
 - Taktslag och knappen Återgå till volymtoppar syns, men de är avstängda. De kommer i version 1.2.
 - Signallampan är grön när det finns ljud. Den blir orange när signalen varit helt noll i några sekunder (3 som standard), och röd med texten **Ingen signal** efter mer än en minut. Appen fortsätter att klippa, och varningsraden säger till om du behöver kolla ljudet.
 - Om Companion inte svarar visas det i varningsraden och i loggen. Ett misslyckat klipp görs inte om. Efter två missar i rad stängs autopiloten av.
