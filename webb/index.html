@@ -140,11 +140,22 @@
     body {
       min-height: 0;
       display: grid;
+      grid-template-areas:
+        "head"
+        "top"
+        "banner"
+        "main"
+        "foot";
       grid-template-rows: auto auto auto minmax(0, 1fr) auto;
       gap: 6px;
       padding: 8px 12px 6px;
       font-size: 15px;
     }
+    header { grid-area: head; }
+    .topline { grid-area: top; }
+    #banner-slot { grid-area: banner; min-height: 0; }
+    main { grid-area: main; }
+    footer { grid-area: foot; }
     body.is-live { box-shadow: inset 0 4px 0 var(--red); }
     header, .topline, main, footer { padding: 0; }
     header { gap: 12px; }
@@ -225,19 +236,23 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
+      overflow: hidden;
     }
-    #log { flex: 1; min-height: 0; max-height: none; overflow: auto; }
+    #log { flex: 1 1 auto; min-height: 0; max-height: 100%; overflow: auto; }
     #log li { padding: 3px 0; }
     #signal-caption, .peak-key { margin: 0; font-size: 12px; }
     footer {
       display: flex;
-      gap: 16px;
-      align-items: center;
+      flex-wrap: wrap;
+      gap: 2px 16px;
+      align-items: baseline;
       font-size: 12px;
-      white-space: nowrap;
-      overflow: hidden;
+      line-height: 1.3;
+      white-space: normal;
+      overflow: visible;
     }
-    footer div { overflow: hidden; text-overflow: ellipsis; }
+    footer div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #safety { flex: 1 0 100%; white-space: normal; overflow: visible; text-overflow: clip; }
   }
 </style>
 </head>
@@ -256,7 +271,7 @@
   <div id="lamp" class="lamp lamp-wait"><span class="dot"></span><span id="lamp-text">Väntar på ljud</span></div>
   <button type="button" class="gear" id="open-settings" aria-label="Inställningar">⚙</button>
 </div>
-<div id="banner" class="banner" hidden></div>
+<div id="banner-slot"><div id="banner" class="banner" hidden></div></div>
 <main>
   <div class="modes">
     <button type="button" id="repetition">Repetition</button>
@@ -320,7 +335,7 @@
   <div id="path">Den här datorn → Bitfocus Companion → ATEM</div>
   <div id="links"></div>
   <div id="source"></div>
-  <div>Stoppa autopiloten när du vill ta över på mixern. Då skickar appen inga fler knapptryck.</div>
+  <div id="safety">Stoppa autopiloten när du vill ta över på mixern. Då skickar appen inga fler knapptryck.</div>
 </footer>
 
 <dialog id="dialog">
