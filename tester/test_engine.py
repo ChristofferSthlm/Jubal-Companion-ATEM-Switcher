@@ -50,13 +50,14 @@ class EngineTests(AppCase):
             self.assertGreaterEqual(gap, 8)
             self.assertLessEqual(gap, 25)
 
-    def test_high_volume_shortens_the_wait_but_not_below_min(self) -> None:
-        loud = self._gaps(level=0.9, seed=3)
-        quiet = self._gaps(level=0.0, seed=3)
-        for gap in loud:
-            self.assertGreaterEqual(gap, 8)
-            self.assertLessEqual(gap, 8 + 2 + 0.2)
-        self.assertGreater(sum(quiet) / len(quiet), sum(loud) / len(loud) + 3)
+    def test_a_steady_level_does_not_collapse_the_interval(self) -> None:
+        # Shortening follows a rise over the last 15 s, not how loud a steady bed is.
+        for level in (0.02, 0.9):
+            gaps = self._gaps(level=level, seed=3)
+            self.assertGreater(max(gaps), 18)
+            for gap in gaps:
+                self.assertGreaterEqual(gap, 8)
+                self.assertLessEqual(gap, 25 + 2.2)
 
     def _gaps(self, level: float, seed: int) -> list[float]:
         settings = self.settings(interval_min=8, interval_max=25, sensitivity=100, audio_guided=True)

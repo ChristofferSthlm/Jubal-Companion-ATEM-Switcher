@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 import random
+from collections import deque
 from dataclasses import dataclass
 
 from kameraklipp.settings import Settings
@@ -15,10 +16,14 @@ SILENCE_THRESHOLD = 1e-4
 RED_AFTER_SECONDS = 60.0
 GRACE_SECONDS = 2.0
 FAILURES_BEFORE_STOP = 2
-# How fast the music's own level is followed. The peak floor hangs off this.
+# The peak floor and the loudness of a gap both look at this many seconds, no more.
 LEVEL_WINDOW_SECONDS = 15.0
+# One slot per audio block, plus a little headroom. The window never grows past this.
+_WINDOW_CAP = 400
 # Hiss and room noise sit under this. They are not music, so the floor never drops below it.
 NOISE_FLOOR_DB = -48.0
+# About +6 dB over the recent level is enough to use the shortest gap.
+_FULL_RISE = 10.0 ** (6.0 / 20.0)
 
 
 @dataclass
@@ -41,10 +46,11 @@ def cut_phrase(cut: Cut, *, would: bool) -> str:
 class Engine:
     """Volume-peak cutter.
 
-    A wait is chosen in [min, max] and gets shorter when the recent level is
-    high. After the wait, the next peak cuts. If no peak arrives within a
-    couple of seconds, the cut happens anyway so the gap cannot run away.
-    With audio guidance off, the cut happens when the wait ends.
+    A wait is chosen in [min, max]. It gets shorter only when the level rises
+    above the last 15 seconds, and a rise of about 6 dB uses the short end.
+    After the wait, the next peak cuts. If no peak arrives within a couple of
+    seconds, the cut happens anyway so the gap cannot run away. With audio
+    guidance off, the cut happens when the wait ends.
     """
 
     def __init__(self, settings: Settings, rng: random.Random | None = None, grace_seconds: float = GRACE_SECONDS):
@@ -63,6 +69,7 @@ class Engine:
         self.envelope = 0.0
         self.baseline = 0.0
         self.level_15 = 0.0
+        self._blocks: deque[tuple[float, float]] = deque()
         self.wait_until: float | None = None
         self.armed_at: float | None = None
         self.last_cut_at: float | None = None
@@ -155,10 +162,12 @@ class Engine:
     def update_audio(self, now: float, level: float, dt: float) -> Cut | None:
         if dt < 0:
             dt = 0.0
-        self.level = 0.0 if level < 0 else float(level)
+        # A NaN or an infinity must not enter the followers. One bad block used
+        # to make every later block a cut, and the status JSON stopped parsing.
+        self.level = _finite_level(level)
         if self.level > self.level_window_peak:
             self.level_window_peak = self.level
-        self._follow(self.level, dt)
+        self._follow(now, self.level, dt)
         self._update_lamp(dt)
         if self.is_peak(self.level):
             self.peak_latched = True
@@ -204,14 +213,18 @@ class Engine:
         return level >= self.peak_threshold()
 
     def peak_floor(self) -> float:
-        """Floor under the last 15 s of music, never down in the hiss."""
+        """Floor under the last 15 s of music, never down in the hiss.
+
+        Until that window holds real music, the old absolute floor stays in
+        charge. Otherwise the first block after a rest looks like a peak.
+        """
         sensitivity = _sensitivity(self.settings.sensitivity)
-        margin_db = 6.0 + 12.0 * sensitivity
+        absolute = _absolute_floor(sensitivity)
         noise = 10.0 ** (NOISE_FLOOR_DB / 20.0)
-        if self.level_15 <= SILENCE_THRESHOLD:
-            relative = noise
-        else:
-            relative = self.level_15 * (10.0 ** (-margin_db / 20.0))
+        if not self._has_recent_level(absolute):
+            return max(SILENCE_THRESHOLD, absolute)
+        margin_db = 6.0 + 12.0 * sensitivity
+        relative = self.level_15 * (10.0 ** (-margin_db / 20.0))
         return max(SILENCE_THRESHOLD, noise, relative)
 
     def peak_threshold(self) -> float:
@@ -229,15 +242,51 @@ class Engine:
         self.peak_latched = False
         return latest, peak, flashed
 
-    def _follow(self, level: float, dt: float) -> None:
+    def _has_recent_level(self, absolute: float) -> bool:
+        """True once the last 15 s contain music we can measure against.
+
+        A soft verse never reaches the old absolute floor. It still counts
+        once the window has held it for about a second, so those peaks work.
+        A single returning block does not.
+        """
+        if self.level_15 <= SILENCE_THRESHOLD:
+            return False
+        if self.baseline >= absolute:
+            return True
+        if len(self._blocks) < 2:
+            return False
+        span = self._blocks[-1][0] - self._blocks[0][0]
+        musical = sum(1 for _when, level in self._blocks if level > SILENCE_THRESHOLD)
+        return span >= 0.9 and musical >= 10
+
+    def _follow(self, now: float, level: float, dt: float) -> None:
         if dt <= 0:
             return
         envelope_gain = 1.0 - math.exp(-dt / 0.5)
         baseline_gain = 1.0 - math.exp(-dt / 1.5)
-        slow_gain = 1.0 - math.exp(-dt / LEVEL_WINDOW_SECONDS)
         self.envelope += envelope_gain * (level - self.envelope)
         self.baseline += baseline_gain * (level - self.baseline)
-        self.level_15 += slow_gain * (level - self.level_15)
+        if not math.isfinite(now):
+            return
+        self._blocks.append((now, level))
+        cutoff = now - LEVEL_WINDOW_SECONDS
+        while self._blocks and self._blocks[0][0] <= cutoff:
+            self._blocks.popleft()
+        while len(self._blocks) > _WINDOW_CAP:
+            self._blocks.popleft()
+        self.level_15 = _window_level(self._blocks)
+
+    def _rise(self) -> float:
+        """0 leaves the gap alone. 1 uses the shortest gap. Only a rise counts."""
+        if self.level_15 <= SILENCE_THRESHOLD or self.envelope <= 0.0:
+            return 0.0
+        ratio = self.envelope / self.level_15
+        if not math.isfinite(ratio) or ratio <= 1.0:
+            return 0.0
+        amount = (ratio - 1.0) / (_FULL_RISE - 1.0)
+        if amount > 1.0:
+            return 1.0
+        return amount
 
     def _schedule(self, now: float) -> None:
         low = float(self.settings.interval_min)
@@ -246,12 +295,7 @@ class Engine:
             low, high = high, low
         if self.settings.audio_guided:
             sensitivity = _sensitivity(self.settings.sensitivity)
-            reference = self.level_15 if self.level_15 > SILENCE_THRESHOLD else SILENCE_THRESHOLD
-            loud = self.envelope / reference
-            if loud < 0.0:
-                loud = 0.0
-            elif loud > 1.0:
-                loud = 1.0
+            loud = self._rise()
             high = low + (high - low) * (1.0 - loud * sensitivity)
         if high < low:
             high = low
@@ -308,11 +352,44 @@ class Engine:
 
 
 def linear_to_db(level: float) -> float:
-    if level <= 1e-8:
+    try:
+        level = float(level)
+    except (TypeError, ValueError):
+        return -90.0
+    if not math.isfinite(level) or level <= 1e-8:
         return -90.0
     if level > 1.0:
         level = 1.0
     return 20.0 * math.log10(level)
+
+
+def _finite_level(level: float) -> float:
+    try:
+        value = float(level)
+    except (TypeError, ValueError):
+        return 0.0
+    if not math.isfinite(value) or value < 0.0:
+        return 0.0
+    return value
+
+
+def _window_level(blocks: deque[tuple[float, float]]) -> float:
+    """Mean level of the blocks still inside the 15 s window, as an amplitude."""
+    count = len(blocks)
+    if count == 0:
+        return 0.0
+    total_db = 0.0
+    for _when, level in blocks:
+        total_db += linear_to_db(level)
+    mean_db = total_db / count
+    if mean_db <= -90.0:
+        return 0.0
+    return 10.0 ** (mean_db / 20.0)
+
+
+def _absolute_floor(sensitivity: float) -> float:
+    """The floor from before the 15 s window: 0.08 at the low end, 0.02 at the high end."""
+    return 0.08 - 0.06 * sensitivity
 
 
 def _sensitivity(value) -> float:

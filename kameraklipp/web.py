@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -115,7 +116,10 @@ def make_handler(app):
             return data
 
         def _json(self, status: int, payload: dict) -> None:
-            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            try:
+                body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            except (ValueError, TypeError):
+                body = json.dumps(_finite(payload), ensure_ascii=False, allow_nan=False).encode("utf-8")
             self._bytes(status, body, "application/json; charset=utf-8")
 
         def _text(self, status: int, message: str) -> None:
@@ -133,6 +137,17 @@ def make_handler(app):
             return
 
     return Handler
+
+
+def _finite(value):
+    """Replace NaN and infinity so a status reply is always real JSON."""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else 0.0
+    if isinstance(value, dict):
+        return {key: _finite(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_finite(item) for item in value]
+    return value
 
 
 def _svg(url: str) -> bytes:
