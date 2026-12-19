@@ -29,7 +29,18 @@ class MeterTests(AppCase):
         self.assertGreaterEqual(loud["peak_db"], loud["db"])
         self.assertAlmostEqual(loud["threshold_db"], round(linear_to_db(app.engine.peak_threshold()), 1))
         self.assertAlmostEqual(loud["baseline_db"], round(linear_to_db(app.engine.baseline), 1))
+        self.assertAlmostEqual(loud["margin_db"], round(app.engine.peak_margin_db(), 1))
         self.assertFalse(app.status()["meter"]["is_peak"])
+
+    def test_higher_sensitivity_needs_a_smaller_rise(self) -> None:
+        settings = Settings()
+        settings.sensitivity = 0
+        app = self.make(settings)
+        low = app.status()["meter"]["margin_db"]
+        app.update_settings({"sensitivity": 100})
+        high = app.status()["meter"]["margin_db"]
+        self.assertGreater(low, high)
+        self.assertAlmostEqual(high, round(app.engine.peak_margin_db(), 1))
 
     def test_the_cut_uses_the_same_peak_helper(self) -> None:
         settings = Settings()

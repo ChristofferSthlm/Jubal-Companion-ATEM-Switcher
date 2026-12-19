@@ -409,6 +409,7 @@ class App:
                     "peak_db": round(linear_to_db(window_peak), 1),
                     "baseline_db": round(linear_to_db(engine.baseline), 1),
                     "threshold_db": round(linear_to_db(threshold), 1),
+                    "margin_db": round(engine.peak_margin_db(), 1),
                     "is_peak": flashed,
                 },
                 "companion_ok": engine.companion_ok,

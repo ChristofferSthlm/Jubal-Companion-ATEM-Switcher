@@ -233,6 +233,20 @@ class Engine:
         ratio = 1.6 - 0.4 * sensitivity
         return max(self.peak_floor(), self.baseline * ratio)
 
+    def peak_margin_db(self) -> float:
+        """Decibels above the baseline that a block must reach to count as a peak.
+
+        The slider sets the ratio. If the floor is the stricter of the two,
+        the margin is the real gap from the baseline up to that floor.
+        """
+        sensitivity = _sensitivity(self.settings.sensitivity)
+        ratio = 1.6 - 0.4 * sensitivity
+        ratio_db = 20.0 * math.log10(ratio)
+        if self.baseline <= SILENCE_THRESHOLD:
+            return ratio_db
+        live = linear_to_db(self.peak_threshold()) - linear_to_db(self.baseline)
+        return max(ratio_db, live)
+
     def take_meter_window(self) -> tuple[float, float, bool]:
         """Latest level, loudest block since last read, and whether a peak happened."""
         latest = self.level

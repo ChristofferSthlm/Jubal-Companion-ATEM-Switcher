@@ -37,8 +37,13 @@
   h1 { font-size: 28px; line-height: 1.1; margin: 0; letter-spacing: -0.03em; }
   h1 span, .sub { display: block; color: var(--muted); font-size: 14px; font-weight: 500; letter-spacing: 0; margin-top: 4px; }
   .qr-box { text-align: center; }
+  .qr-open { padding: 0; border: 0; background: transparent; cursor: pointer; }
   .qr-box img { width: 132px; height: 132px; background: #f4f1ea; border-radius: 8px; display: block; }
   .qr-box p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+  #qr-dialog { width: min(420px, calc(100vw - 24px)); text-align: center; background: #fff; color: #14160f; }
+  #qr-large { width: 280px; height: 280px; background: #fff; display: block; margin: 8px auto 12px; }
+  #qr-url { margin: 0 0 12px; font-size: 16px; word-break: break-all; }
+  #qr-close { min-height: 48px; min-width: 120px; font-size: 18px; background: #14160f; color: #f4f1e8; border: 0; cursor: pointer; }
   .topline { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 0 20px 12px; }
   .pill, .lamp {
     display: inline-flex; align-items: center; gap: 8px;
@@ -103,7 +108,12 @@
   .peak-head span { color: var(--muted); font-size: 13px; }
   .peak-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin-top: 8px; }
   .peak-track { position: relative; height: 14px; background: #0c0e0b; border: 1px solid var(--line); border-radius: 6px; }
-  .mark { position: absolute; top: -3px; bottom: -3px; width: 2px; }
+  .peak-clip { position: absolute; inset: 0; width: 0; overflow: hidden; border-radius: 6px; }
+  .peak-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 100px;
+    background: linear-gradient(90deg, #3cba6f 0% 70%, #e0a04a 70% 90%, #e24b4b 90% 100%); }
+  .mark { position: absolute; top: -3px; bottom: -3px; width: 2px; z-index: 2; }
+  .sens-readout { margin: 2px 0 0; font-size: 14px; }
+  .sens-hint { margin: 0; color: var(--muted); font-size: 12px; }
   .mark.base { background: #8eb4d4; }
   .mark.thr { background: #f4f1e8; }
   .peak-lamp { width: 22px; height: 22px; border-radius: 50%; background: #2a2e26; border: 1px solid var(--line); }
@@ -117,7 +127,7 @@
   .tile.active { outline: 2px solid var(--gold); }
   .tile .num { font-size: 28px; grid-row: span 2; }
   .tile input { width: 28px; height: 28px; }
-  #log { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow: auto; }
+  #log { list-style: none; margin: 0; padding: 0; height: 280px; max-height: 280px; overflow: auto; }
   #log li { padding: 8px 0; border-bottom: 1px solid var(--line); }
   footer { color: var(--muted); padding: 8px 20px 24px; display: grid; gap: 6px; }
   dialog {
@@ -136,9 +146,9 @@
   .error:empty { display: none; }
   .note { color: var(--muted); font-size: 15px; }
   @media (min-width: 1100px) and (min-height: 680px) {
-    html, body { height: 100%; overflow: hidden; }
+    html, body { min-height: 100%; overflow: auto; }
     body {
-      min-height: 0;
+      min-height: 100%;
       display: grid;
       grid-template-areas:
         "head"
@@ -146,7 +156,7 @@
         "banner"
         "main"
         "foot";
-      grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+      grid-template-rows: auto auto auto auto auto;
       gap: 6px;
       padding: 8px 12px 6px;
       font-size: 15px;
@@ -166,10 +176,10 @@
     .banner { margin: 0; padding: 6px 12px; font-size: 16px; }
     main {
       min-height: 0;
-      overflow: hidden;
+      overflow: visible;
       gap: 8px;
       grid-template-columns: 1.05fr 0.95fr;
-      grid-template-rows: auto minmax(0, 1fr) auto auto minmax(64px, 12vh);
+      grid-template-rows: auto auto auto auto auto;
       grid-template-areas:
         "modes modes"
         "now pilot"
@@ -238,7 +248,7 @@
       gap: 4px;
       overflow: hidden;
     }
-    #log { flex: 1 1 auto; min-height: 0; max-height: 100%; overflow: auto; }
+    #log { flex: none; height: 280px; max-height: 280px; overflow: auto; }
     #log li { padding: 3px 0; }
     #signal-caption, .peak-key { margin: 0; font-size: 12px; }
     footer {
@@ -262,7 +272,9 @@
     <h1>Auto Pilot <span>ATEM Video Switcher · Kameraklipp</span></h1>
   </div>
   <div class="qr-box">
-    <img id="qr" alt="QR-kod till iPad-länken" width="132" height="132">
+    <button type="button" class="qr-open" id="qr-open" title="Klicka för att förstora QR-koden" aria-label="Klicka för att förstora QR-koden">
+      <img id="qr" alt="QR-kod till iPad-länken" width="132" height="132">
+    </button>
     <p>iPad: skanna här</p>
   </div>
 </header>
@@ -295,6 +307,8 @@
       </div>
       <label class="check"><input id="guided" type="checkbox"> Ljudstyrt, klipp i takt med musiken</label>
       <label class="field">Känslighet<input id="sensitivity" type="range" min="0" max="100" step="1"></label>
+      <p class="sens-readout" id="sens-readout">Tröskel: –</p>
+      <p class="sens-hint">Högre värde = känsligare, mindre toppar räcker.</p>
       <div class="laters">
         <button type="button" class="later" disabled>Taktslag<small>kommer i 1.2</small></button>
         <button type="button" class="later" disabled>Återgå till volymtoppar<small>kommer i 1.2</small></button>
@@ -319,6 +333,7 @@
     <div>
       <div class="peak-head"><span>Toppar</span><div class="peak-lamp" id="peak-lamp" title="Volymtopp"></div></div>
       <div class="peak-track" id="peak-track">
+        <div class="peak-clip" id="peak-clip"><div class="peak-fill" id="peak-fill"></div></div>
         <div class="mark base" id="mark-base" title="Medel"></div>
         <div class="mark thr" id="mark-thr" title="Tröskel"></div>
       </div>
@@ -338,6 +353,11 @@
   <div id="safety">Stoppa autopiloten när du vill ta över på mixern. Då skickar appen inga fler knapptryck.</div>
 </footer>
 
+<dialog id="qr-dialog">
+  <img id="qr-large" alt="QR-kod till iPad-länken" width="280" height="280">
+  <p id="qr-url"></p>
+  <button type="button" id="qr-close">Stäng</button>
+</dialog>
 <dialog id="dialog">
   <h2>Inställningar</h2>
   <p class="note" id="mixer-note"></p>
@@ -535,6 +555,19 @@ $("min").addEventListener("change", () => savePartial({interval_min: Number($("m
 $("max").addEventListener("change", () => savePartial({interval_max: Number($("max").value)}));
 $("guided").addEventListener("change", () => savePartial({audio_guided: $("guided").checked}));
 $("sensitivity").addEventListener("change", () => savePartial({sensitivity: Number($("sensitivity").value)}));
+$("sensitivity").addEventListener("input", () => savePartial({sensitivity: Number($("sensitivity").value)}));
+
+function openQr() {
+  const links = (latest && latest.links) || {};
+  $("qr-large").src = "/qr.svg";
+  $("qr-url").textContent = links.qr || links.ip || links.local || "";
+  $("qr-dialog").showModal();
+}
+$("qr-open").addEventListener("click", openQr);
+$("qr-close").addEventListener("click", () => $("qr-dialog").close());
+$("qr-dialog").addEventListener("click", (event) => {
+  if (event.target === $("qr-dialog")) $("qr-dialog").close();
+});
 $("tiles").addEventListener("change", (event) => {
   const input = event.target;
   if (!input.dataset || input.dataset.cam == null || !latest) return;
@@ -708,6 +741,9 @@ function noteMeter(meter) {
   }
   $("mark-base").style.left = dbToPct(meter.baseline_db) + "%";
   $("mark-thr").style.left = dbToPct(meter.threshold_db) + "%";
+  if (meter.margin_db != null) {
+    $("sens-readout").textContent = "Tröskel: +" + Number(meter.margin_db).toFixed(1).replace(".", ",") + " dB över medel";
+  }
   if (meter.is_peak) {
     const lamp = $("peak-lamp");
     lamp.classList.add("on");
@@ -731,6 +767,10 @@ function drawMeter(now) {
   $("level-fill").style.width = width + "px";
   $("level-clip").style.width = dbToPct(shownDb) + "%";
   $("level-hold").style.left = dbToPct(holdDb) + "%";
+  const peakTrack = $("peak-track");
+  const peakWidth = peakTrack.getBoundingClientRect().width || 1;
+  $("peak-fill").style.width = peakWidth + "px";
+  $("peak-clip").style.width = dbToPct(shownDb) + "%";
   $("level-readout").textContent = meterSeen ? shownDb.toFixed(0) + " dBFS" : "– dBFS";
   requestAnimationFrame(drawMeter);
 }
