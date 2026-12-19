@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 import random
+import time
 from collections import deque
 from dataclasses import dataclass
 
@@ -177,7 +178,7 @@ class Engine:
         self._update_lamp(dt)
         if self.is_peak(self.level):
             self.peak_latched = True
-            self.display_flash_until = now + 0.12
+            self.display_flash_until = time.monotonic() + 0.28
         if not self.autopilot or self.stopped_by_device or self.stopped_by_companion:
             return None
         enabled = [camera for camera in self.settings.cameras if camera.enabled]
@@ -275,7 +276,7 @@ class Engine:
             peak = self.display_peak
         else:
             peak = latest
-        flashed = self._audio_now <= self.display_flash_until
+        flashed = time.monotonic() <= self.display_flash_until
         return latest, peak, flashed
 
     def _note_display_peak(self, now: float, level: float) -> None:

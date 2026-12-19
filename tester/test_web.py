@@ -24,7 +24,7 @@ class WebTests(AppCase):
         html = body.decode("utf-8")
         self.assertIn("Taktslag", html)
         self.assertIn("Återgå till volymtoppar", html)
-        self.assertEqual(html.count("kommer i 1.2"), 2)
+        self.assertEqual(html.count("kommer i 1.1"), 2)
         self.assertIn('class="later" disabled', html)
         self.assertIn('id="qr-open"', html)
         self.assertIn("Klicka för att förstora QR-koden", html)

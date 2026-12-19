@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -84,3 +85,12 @@ class MeterTests(AppCase):
         self.assertGreater(frame["peak_db"], -6.0)
         status = app.status()["meter"]
         self.assertGreaterEqual(status["peak_db"], status["db"])
+
+    def test_peak_flash_goes_out_when_audio_stops(self) -> None:
+        app = self.make(Settings())
+        for _ in range(10):
+            app.advance(0.05, 0.001)
+        app.advance(0.05, 0.4)
+        self.assertTrue(app.meter_frame()["is_peak"])
+        time.sleep(0.32)
+        self.assertFalse(app.meter_frame()["is_peak"])
