@@ -32,6 +32,8 @@ class WebTests(AppCase):
         self.assertIn('id="peak-fill"', html)
         self.assertIn("dB över medel", html)
         self.assertIn("Högre värde = känsligare, mindre toppar räcker.", html)
+        self.assertIn("dBFS i tystnad", html)
+        self.assertNotIn('addEventListener("input"', html)
         status, svg = get(app.port, "/qr.svg")
         self.assertEqual(status, 200)
         self.assertIn(b"<svg", svg)

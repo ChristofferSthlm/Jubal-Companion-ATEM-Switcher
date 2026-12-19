@@ -555,7 +555,6 @@ $("min").addEventListener("change", () => savePartial({interval_min: Number($("m
 $("max").addEventListener("change", () => savePartial({interval_max: Number($("max").value)}));
 $("guided").addEventListener("change", () => savePartial({audio_guided: $("guided").checked}));
 $("sensitivity").addEventListener("change", () => savePartial({sensitivity: Number($("sensitivity").value)}));
-$("sensitivity").addEventListener("input", () => savePartial({sensitivity: Number($("sensitivity").value)}));
 
 function openQr() {
   const links = (latest && latest.links) || {};
@@ -742,7 +741,12 @@ function noteMeter(meter) {
   $("mark-base").style.left = dbToPct(meter.baseline_db) + "%";
   $("mark-thr").style.left = dbToPct(meter.threshold_db) + "%";
   if (meter.margin_db != null) {
-    $("sens-readout").textContent = "Tröskel: +" + Number(meter.margin_db).toFixed(1).replace(".", ",") + " dB över medel";
+    const dbText = (value) => Number(value).toFixed(1).replace(".", ",").replace("-", "−");
+    if (meter.baseline_silent) {
+      $("sens-readout").textContent = "Tröskel: " + dbText(meter.threshold_db) + " dBFS i tystnad (+" + dbText(meter.ratio_db) + " dB vid musik)";
+    } else {
+      $("sens-readout").textContent = "Tröskel: +" + dbText(meter.margin_db) + " dB över medel";
+    }
   }
   if (meter.is_peak) {
     const lamp = $("peak-lamp");

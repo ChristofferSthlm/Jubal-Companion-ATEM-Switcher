@@ -32,6 +32,25 @@ class MeterTests(AppCase):
         self.assertAlmostEqual(loud["margin_db"], round(app.engine.peak_margin_db(), 1))
         self.assertFalse(app.status()["meter"]["is_peak"])
 
+    def test_silent_baseline_reports_the_floor_not_a_rise_above_silence(self) -> None:
+        app = self.make(Settings())
+        silent = app.status()["meter"]
+        self.assertTrue(silent["baseline_silent"])
+        self.assertLessEqual(app.engine.baseline, 1e-4)
+        self.assertAlmostEqual(silent["threshold_db"], round(linear_to_db(app.engine.peak_threshold()), 1))
+        self.assertAlmostEqual(silent["ratio_db"], round(app.engine.peak_ratio_db(), 1))
+        self.assertAlmostEqual(silent["threshold_db"], -26.0, places=1)
+        for _ in range(40):
+            app.advance(0.05, 0.2)
+        music = app.status()["meter"]
+        self.assertFalse(music["baseline_silent"])
+        self.assertGreater(app.engine.baseline, 1e-4)
+        self.assertAlmostEqual(music["margin_db"], round(app.engine.peak_margin_db(), 1))
+        self.assertAlmostEqual(
+            music["margin_db"],
+            round(music["threshold_db"] - music["baseline_db"], 1),
+        )
+
     def test_higher_sensitivity_needs_a_smaller_rise(self) -> None:
         settings = Settings()
         settings.sensitivity = 0

@@ -22,7 +22,7 @@ from kameraklipp.audio import (
     read_wav,
 )
 from kameraklipp.companion import DEFAULT_TIMEOUT, press_button, test_connection
-from kameraklipp.engine import Engine, cut_phrase, linear_to_db
+from kameraklipp.engine import SILENCE_THRESHOLD, Engine, cut_phrase, linear_to_db
 from kameraklipp.logbook import LogBook
 from kameraklipp.settings import Settings, load_settings, log_dir, save_settings, settings_from_dict, settings_path
 
@@ -410,6 +410,8 @@ class App:
                     "baseline_db": round(linear_to_db(engine.baseline), 1),
                     "threshold_db": round(linear_to_db(threshold), 1),
                     "margin_db": round(engine.peak_margin_db(), 1),
+                    "ratio_db": round(engine.peak_ratio_db(), 1),
+                    "baseline_silent": engine.baseline <= SILENCE_THRESHOLD,
                     "is_peak": flashed,
                 },
                 "companion_ok": engine.companion_ok,
