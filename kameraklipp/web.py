@@ -1,4 +1,4 @@
-# Kameraklipp 1.0 — GPL-3.0-or-later. See LICENSE.
+# Kameraklipp 1.0.1 — GPL-3.0-or-later. See LICENSE.
 
 """The control room: one web page and a small JSON API. No extra web framework."""
 
@@ -24,12 +24,13 @@ MAX_BODY = 65536
 class QuietHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    block_on_close = False
 
 
 def make_handler(app):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
-        server_version = "Kameraklipp/1.0"
+        server_version = "Kameraklipp/1.0.1"
 
         def do_GET(self) -> None:  # noqa: N802
             self._dispatch("GET")
@@ -44,6 +45,8 @@ def make_handler(app):
                     self._page()
                 elif method == "GET" and path == "/api/status":
                     self._json(200, app.status())
+                elif method == "GET" and path == "/api/meter":
+                    self._meter()
                 elif method == "GET" and path == "/api/devices":
                     devices, error = list_input_devices()
                     self._json(200, {"devices": devices, "error": error})
@@ -75,6 +78,34 @@ def make_handler(app):
         def _qr(self) -> None:
             target = app.links().get("qr") or f"http://localhost:{app.port}"
             self._bytes(200, _svg(target), "image/svg+xml")
+
+        def _meter(self) -> None:
+            if not app.open_meter_client():
+                self._json(503, {"ok": False, "error": "För många mätare är öppna."})
+                return
+            try:
+                self.connection.settimeout(1.0)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "keep-alive")
+                self.send_header("X-Accel-Buffering", "no")
+                self.end_headers()
+                self.wfile.write(b"retry: 1000\n\n")
+                self.wfile.flush()
+                while not app._stopped.is_set():
+                    frame = app.meter_frame()
+                    payload = json.dumps(frame, ensure_ascii=False, allow_nan=False)
+                    try:
+                        self.wfile.write(f"data: {payload}\n\n".encode("utf-8"))
+                        self.wfile.flush()
+                    except (BrokenPipeError, ConnectionResetError, TimeoutError, OSError):
+                        break
+                    if app._stopped.wait(0.04):
+                        break
+            finally:
+                app.close_meter_client()
+                self.close_connection = True
 
         def _autopilot(self) -> None:
             data = self._body()
@@ -154,5 +185,5 @@ def _svg(url: str) -> bytes:
     code = segno.make(url, error="m")
     buffer = io.BytesIO()
     # save() includes the SVG namespace, which an <img> needs in order to paint the code.
-    code.save(buffer, kind="svg", scale=6, border=2, dark="#14160f", light="#f4f1ea")
+    code.save(buffer, kind="svg", scale=6, border=2, dark="#121519", light="#ffffff")
     return buffer.getvalue()

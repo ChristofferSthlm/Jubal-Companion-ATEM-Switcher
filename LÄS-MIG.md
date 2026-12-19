@@ -4,7 +4,7 @@ Kameraklipp (Auto Pilot) är ett litet program på din Mac. Det lyssnar på ljud
 
 Webbsidan är fjärrkontrollen. Du öppnar den på Macen eller på en iPad i samma nät.
 
-Version 1.0 startas från Terminal. Det finns ingen åtkomstkod och inget startfönster.
+Version 1.0.1 startas från Terminal. Det finns ingen åtkomstkod och inget startfönster.
 
 ## 1. Installera Python
 
@@ -67,7 +67,7 @@ Programmet startar alltid **av** och i **Repetition**.
 - **Live** trycker på knapparna. Bytet sker i sändningen. Du måste bekräfta bytet till Live.
 - **Starta autopilot** sätter igång klippen. **Stoppa autopilot** gör att appen slutar trycka, så att du kan ta över på mixern själv.
 - Klippen kommer med 8–25 sekunders mellanrum som grund. Mellanrummet blir kortare bara när musiken stiger över de senaste 15 sekunderna. En jämn nivå, vare sig den är svag eller stark, använder hela intervallet. Ungefär 6 dB över den senaste nivån ger det kortaste mellanrummet. Känsligheten ställer du in själv. Om ingen volymtopp kommer kan klippet dröja ungefär 2 sekunder längre än det längsta intervallet. Då står det "på tid" i loggen.
-- Nivåmätaren visar ljudet i dBFS. Grönt är under −18, gult mellan −18 och −6, rött över −6. Bredvid den visar **Toppar** samma nivå, och var motorn lägger tröskeln, med egen skala och lampa. Under **Känslighet** står tröskeln. I tystnad står den i dBFS, och när musiken är igång står hur många dB över medelnivån en topp måste nå. Högre värde betyder känsligare: mindre toppar räcker. Klicka på QR-koden om du vill förstora den för iPaden. Tröskeln följer precis de senaste 15 sekunderna, inte äldre musik: en stark passage är bortglömd efter 15 sekunder. I en svag sång ligger tröskeln lägre, i en stark högre. Brus och väsning räknas inte som musik. Innan de 15 sekunderna har fyllts med musik används det äldre, fasta golvet, så att den första tonen efter en tystnad inte räknas som en topp. Lampan blinkar när motorn hör en topp, även när autopiloten är av, så du kan prova känsligheten först.
+- Nivåmätaren visar ljudet i dBFS och följer musiken flera gånger i sekunden. Grönt är under −18, gult mellan −18 och −6, rött över −6. Bredvid den visar **Toppar** samma nivå, och var motorn lägger tröskeln, med egen skala och lampa. Under **Känslighet** står tröskeln. I tystnad står den i dBFS, och när musiken är igång står hur många dB över medelnivån en topp måste nå. Högre värde betyder känsligare: mindre toppar räcker. Klicka på QR-koden om du vill förstora den för iPaden. Tröskeln följer precis de senaste 15 sekunderna, inte äldre musik: en stark passage är bortglömd efter 15 sekunder. I en svag sång ligger tröskeln lägre, i en stark högre. Brus och väsning räknas inte som musik. Innan de 15 sekunderna har fyllts med musik används det äldre, fasta golvet, så att den första tonen efter en tystnad inte räknas som en topp. Lampan blinkar när motorn hör en topp, även när autopiloten är av, så du kan prova känsligheten först.
 - Taktslag och knappen Återgå till volymtoppar syns, men de är avstängda. De kommer i version 1.2.
 - Signallampan är grön när det finns ljud. Den blir orange när signalen varit helt noll i några sekunder (3 som standard), och röd med texten **Ingen signal** efter mer än en minut. Appen fortsätter att klippa, och varningsraden säger till om du behöver kolla ljudet.
 - Om Companion inte svarar visas det i varningsraden och i loggen. Ett misslyckat klipp görs inte om. Efter två missar i rad stängs autopiloten av.

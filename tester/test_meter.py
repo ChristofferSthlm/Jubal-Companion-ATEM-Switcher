@@ -73,3 +73,14 @@ class MeterTests(AppCase):
         app.advance(0.05, 0.5)
         self.assertTrue(app.engine.is_peak(0.5))
         self.assertTrue(any("på volymtopp" in line for line in app.log.displays()))
+
+    def test_display_meter_keeps_a_peak_after_the_next_quiet_block(self) -> None:
+        app = self.make(Settings())
+        app.advance(0.05, 0.02)
+        app.advance(0.05, 0.8)
+        app.advance(0.05, 0.02)
+        frame = app.meter_frame()
+        self.assertGreater(frame["peak_db"], frame["db"])
+        self.assertGreater(frame["peak_db"], -6.0)
+        status = app.status()["meter"]
+        self.assertGreaterEqual(status["peak_db"], status["db"])

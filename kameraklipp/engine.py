@@ -66,6 +66,11 @@ class Engine:
         self.level = 0.0
         self.level_window_peak = 0.0
         self.peak_latched = False
+        # Display peak for the live meter. Status polling keeps its own window.
+        self.display_peak = 0.0
+        self.display_peak_until = 0.0
+        self.display_flash_until = 0.0
+        self._audio_now = 0.0
         self.envelope = 0.0
         self.baseline = 0.0
         self.level_15 = 0.0
@@ -167,10 +172,12 @@ class Engine:
         self.level = _finite_level(level)
         if self.level > self.level_window_peak:
             self.level_window_peak = self.level
+        self._note_display_peak(now, self.level)
         self._follow(now, self.level, dt)
         self._update_lamp(dt)
         if self.is_peak(self.level):
             self.peak_latched = True
+            self.display_flash_until = now + 0.12
         if not self.autopilot or self.stopped_by_device or self.stopped_by_companion:
             return None
         enabled = [camera for camera in self.settings.cameras if camera.enabled]
@@ -260,6 +267,27 @@ class Engine:
         self.level_window_peak = latest
         self.peak_latched = False
         return latest, peak, flashed
+
+    def display_meter(self) -> tuple[float, float, bool]:
+        """Meter frame for the live page. Reading it does not clear the window."""
+        latest = self.level
+        if self._audio_now < self.display_peak_until:
+            peak = self.display_peak
+        else:
+            peak = latest
+        flashed = self._audio_now <= self.display_flash_until
+        return latest, peak, flashed
+
+    def _note_display_peak(self, now: float, level: float) -> None:
+        """Keep the loudest block for about two meter frames, so SSE cannot miss it."""
+        self._audio_now = now
+        hold = 0.10
+        if now >= self.display_peak_until:
+            self.display_peak = level
+            self.display_peak_until = now + hold
+        elif level > self.display_peak:
+            self.display_peak = level
+            self.display_peak_until = now + hold
 
     def _has_recent_level(self, absolute: float) -> bool:
         """True once the last 15 s contain music we can measure against.
