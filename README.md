@@ -1,6 +1,6 @@
 # Kameraklipp
 
-Auto Pilot for an ATEM (or any other mixer Bitfocus Companion can press a button on). Version 1.0.1 is a Python program on the Mac. It listens to one audio channel, and it cuts by sending `POST /api/location/<page>/<row>/<column>/press` to Companion. It never talks to the mixer.
+Auto Pilot for an ATEM (or any other mixer Bitfocus Companion can press a button on). Version 1.0.2 is a Python program on the Mac. It listens to one audio channel, and it cuts by sending `POST /api/location/<page>/<row>/<column>/press` to Companion. It never talks to the mixer.
 
 The Swedish start guide for the owner is [LÄS-MIG.md](LÄS-MIG.md).
 

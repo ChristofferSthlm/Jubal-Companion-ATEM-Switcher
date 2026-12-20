@@ -159,6 +159,13 @@ class App:
         else:
             print("Fortsätter.", flush=True)
 
+    def request_shutdown(self) -> dict:
+        """Log the web stop, then shut down on a background thread."""
+        if not self._stopped.is_set():
+            self.log.event("info", "Avslutas från webbsidan.")
+            threading.Thread(target=self.shutdown, name="kameraklipp-stop", daemon=True).start()
+        return {"ok": True, "stopping": True}
+
     def shutdown(self) -> None:
         with self._lock:
             self._session += 1
@@ -399,7 +406,7 @@ class App:
             elif engine.companion_ok is False:
                 companion_text = "tappad"
             payload = {
-                "version": "1.0.1",
+                "version": "1.0.2",
                 "autopilot": engine.autopilot,
                 "mode": engine.mode,
                 "lamp": engine.lamp,

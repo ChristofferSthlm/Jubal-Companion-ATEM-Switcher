@@ -267,6 +267,8 @@ class ReviewTests(AppCase):
             encoding="utf-8",
         )
         python.chmod(0o755)
+        env = os.environ.copy()
+        env["HOME"] = str(self.root)
         result = subprocess.run(
             ["bash", str(script)],
             input="\n",
@@ -274,6 +276,7 @@ class ReviewTests(AppCase):
             capture_output=True,
             timeout=15,
             check=False,
+            env=env,
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("ofullständig", result.stdout)

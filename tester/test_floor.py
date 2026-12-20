@@ -27,7 +27,7 @@ class FloorTests(AppCase):
     def test_quiet_music_with_relative_peaks_cuts_on_the_peak(self) -> None:
         engine = self.engine()
         bed = 10 ** (-35 / 20)
-        spike = 10 ** (-30 / 20)
+        spike = 10 ** (-28 / 20)
         now = 0.0
         step = 0
         while now < 16:

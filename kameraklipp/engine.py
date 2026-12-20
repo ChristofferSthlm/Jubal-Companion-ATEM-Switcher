@@ -25,6 +25,9 @@ _WINDOW_CAP = 400
 NOISE_FLOOR_DB = -48.0
 # About +6 dB over the recent level is enough to use the shortest gap.
 _FULL_RISE = 10.0 ** (6.0 / 20.0)
+# Tröskel slider: most sensitive at 1.6 dB, least sensitive at 8.0 dB.
+MIN_PEAK_DB = 1.6
+MAX_PEAK_DB = 8.0
 
 
 @dataclass
@@ -235,17 +238,18 @@ class Engine:
         relative = self.level_15 * (10.0 ** (-margin_db / 20.0))
         return max(SILENCE_THRESHOLD, noise, relative)
 
+    def peak_ratio(self) -> float:
+        """Linear ratio that matches peak_ratio_db(). Single source of truth."""
+        return 10.0 ** (self.peak_ratio_db() / 20.0)
+
     def peak_threshold(self) -> float:
         """Linear amplitude a block must reach. max(floor, baseline × ratio)."""
-        sensitivity = _sensitivity(self.settings.sensitivity)
-        ratio = 1.6 - 0.4 * sensitivity
-        return max(self.peak_floor(), self.baseline * ratio)
+        return max(self.peak_floor(), self.baseline * self.peak_ratio())
 
     def peak_ratio_db(self) -> float:
-        """Decibels above the baseline that the sensitivity slider asks for."""
+        """Decibels above the baseline that the Tröskel slider asks for."""
         sensitivity = _sensitivity(self.settings.sensitivity)
-        ratio = 1.6 - 0.4 * sensitivity
-        return 20.0 * math.log10(ratio)
+        return MAX_PEAK_DB - (MAX_PEAK_DB - MIN_PEAK_DB) * sensitivity
 
     def peak_margin_db(self) -> float:
         """Decibels above the baseline that a block must reach to count as a peak.
@@ -311,8 +315,7 @@ class Engine:
         # About 3 dB. Also require the baseline's own ratio to clear the
         # recent level, so the handoff itself is not counted as a peak.
         close = self.baseline >= self.level_15 * (10.0 ** (-3.0 / 20.0))
-        ratio = 1.6 - 0.4 * _sensitivity(self.settings.sensitivity)
-        return close and self.baseline * ratio > self.level_15
+        return close and self.baseline * self.peak_ratio() > self.level_15
 
     def _follow(self, now: float, level: float, dt: float) -> None:
         if dt <= 0:
