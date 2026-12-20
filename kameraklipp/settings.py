@@ -15,6 +15,9 @@ from pathlib import Path
 MAX_CAMERAS = 8
 MIN_CAMERAS = 1
 DEFAULT_CAMERA_COUNT = 4
+THRESHOLD_SCALE = "db_1_6_to_8_0"
+MIN_PEAK_DB = 1.6
+MAX_PEAK_DB = 8.0
 
 _HOST_RE = re.compile(r"^[A-Za-z0-9._-]{1,253}$")
 
@@ -72,6 +75,7 @@ class Settings:
             "audio_device": self.audio_device,
             "audio_channel": self.audio_channel,
             "orange_after_seconds": self.orange_after_seconds,
+            "threshold_scale": THRESHOLD_SCALE,
         }
 
 
@@ -120,7 +124,10 @@ def settings_from_dict(data: dict) -> Settings:
     settings.interval_max = _number(data.get("interval_max", settings.interval_max), 1, 120, "Högsta intervall")
     if settings.interval_min > settings.interval_max:
         raise ValueError("Minsta intervall kan inte vara större än högsta.")
-    settings.sensitivity = int(_number(data.get("sensitivity", settings.sensitivity), 0, 100, "Känslighet"))
+    sensitivity = int(_number(data.get("sensitivity", settings.sensitivity), 0, 100, "Tröskel"))
+    if data.get("threshold_scale") != THRESHOLD_SCALE:
+        sensitivity = _migrate_sensitivity(sensitivity)
+    settings.sensitivity = sensitivity
     if "audio_guided" in data:
         settings.audio_guided = _flag(data["audio_guided"], "Ljudstyrt")
     device = data.get("audio_device", settings.audio_device)
@@ -146,7 +153,13 @@ def load_settings(path: Path | None = None) -> tuple[Settings, str | None]:
         return Settings(), None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        return settings_from_dict(data), None
+        settings = settings_from_dict(data)
+        if isinstance(data, dict) and data.get("threshold_scale") != THRESHOLD_SCALE:
+            try:
+                save_settings(settings, path)
+            except OSError:
+                pass
+        return settings, None
     except (OSError, json.JSONDecodeError, ValueError, TypeError) as exc:
         return Settings(), (
             f"Kunde inte läsa inställningarna ({exc}). "
@@ -228,6 +241,14 @@ def _flag(value, label: str) -> bool:
     if not isinstance(value, bool):
         raise ValueError(f"{label} ska vara ja eller nej.")
     return value
+
+
+def _migrate_sensitivity(old: int) -> int:
+    """Map a 1.0/1.0.1 sensitivity onto the 1.6–8.0 dB threshold scale."""
+    scaled = max(0.0, min(1.0, float(old) / 100.0))
+    old_db = 20.0 * math.log10(1.6 - 0.4 * scaled)
+    fresh = (MAX_PEAK_DB - old_db) / (MAX_PEAK_DB - MIN_PEAK_DB)
+    return int(max(0, min(100, round(fresh * 100.0))))
 
 
 def _number(value, low: float, high: float, label: str) -> float:

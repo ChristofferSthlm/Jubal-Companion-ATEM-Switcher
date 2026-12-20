@@ -1,4 +1,4 @@
-# Kameraklipp 1.0.1 — GPL-3.0-or-later. See LICENSE.
+# Kameraklipp 1.0.2 — GPL-3.0-or-later. See LICENSE.
 
 """The control room: one web page and a small JSON API. No extra web framework."""
 
@@ -30,7 +30,7 @@ class QuietHTTPServer(ThreadingHTTPServer):
 def make_handler(app):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
-        server_version = "Kameraklipp/1.0.1"
+        server_version = "Kameraklipp/1.0.2"
 
         def do_GET(self) -> None:  # noqa: N802
             self._dispatch("GET")
@@ -60,6 +60,8 @@ def make_handler(app):
                     self._settings()
                 elif method == "POST" and path == "/api/companion/test":
                     self._test()
+                elif method == "POST" and path == "/api/shutdown":
+                    self._shutdown()
                 else:
                     self._json(404, {"ok": False, "error": "Sidan finns inte."})
             except ValueError as exc:
@@ -130,6 +132,13 @@ def make_handler(app):
             host = _host(data.get("host", ""))
             port = _port(data.get("port", 0))
             self._json(200, app.test_companion(host, port))
+
+        def _shutdown(self) -> None:
+            data = self._body()
+            confirm = data.get("confirm", False)
+            if confirm is not True:
+                raise ValueError("Bekräfta att programmet ska stängas av.")
+            self._json(200, app.request_shutdown())
 
         def _body(self) -> dict:
             length = int(self.headers.get("Content-Length", "0") or 0)

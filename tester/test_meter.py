@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from kameraklipp.engine import linear_to_db
+from kameraklipp.engine import MAX_PEAK_DB, MIN_PEAK_DB, linear_to_db
 from kameraklipp.settings import Settings
 
 from support import AppCase
@@ -61,6 +61,18 @@ class MeterTests(AppCase):
         high = app.status()["meter"]["margin_db"]
         self.assertGreater(low, high)
         self.assertAlmostEqual(high, round(app.engine.peak_margin_db(), 1))
+
+    def test_threshold_slider_maps_sensitivity_onto_the_db_range(self) -> None:
+        settings = Settings()
+        settings.sensitivity = 100
+        app = self.make(settings)
+        self.assertAlmostEqual(app.engine.peak_ratio_db(), MIN_PEAK_DB)
+        self.assertAlmostEqual(app.engine.peak_ratio(), 10.0 ** (MIN_PEAK_DB / 20.0))
+        app.update_settings({"sensitivity": 0})
+        self.assertAlmostEqual(app.engine.peak_ratio_db(), MAX_PEAK_DB)
+        self.assertAlmostEqual(app.engine.peak_ratio(), 10.0 ** (MAX_PEAK_DB / 20.0))
+        app.update_settings({"sensitivity": 50})
+        self.assertAlmostEqual(app.engine.peak_ratio_db(), 4.8)
 
     def test_the_cut_uses_the_same_peak_helper(self) -> None:
         settings = Settings()

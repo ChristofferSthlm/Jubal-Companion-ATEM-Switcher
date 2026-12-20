@@ -46,10 +46,25 @@
   }
   h1 { font-size: 20px; line-height: 1.1; margin: 0; font-weight: 650; }
   h1 span { display: block; color: var(--muted); font-size: 11px; font-weight: 500; margin-top: 2px; }
+  .mode-cluster { display: flex; align-items: center; gap: 14px; margin: 0 auto; }
   .modes {
-    display: flex; gap: 3px; padding: 3px; margin: 0 auto;
+    display: flex; gap: 3px; padding: 3px; margin: 0;
     background: #13171d; border: 1px solid #0e1116; border-radius: 8px;
   }
+  .power {
+    width: 36px; height: 36px; border-radius: 7px; flex: none;
+    display: grid; place-items: center;
+    background: linear-gradient(#3b424d, #292e37); border: 1px solid #505965;
+    color: var(--red);
+  }
+  .power svg { width: 18px; height: 18px; display: block; }
+  #shutdown-confirm { background: #8a3030; border-color: #c45a5a; color: #fff; }
+  #stopped {
+    position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
+    padding: 24px; text-align: center; background: var(--bg); color: var(--text);
+    font-size: 20px;
+  }
+  #stopped[hidden] { display: none; }
   .modes button {
     min-height: 34px; padding: 6px 16px; border: 1px solid transparent;
     border-radius: 5px; background: transparent; color: var(--muted); font-weight: 600;
@@ -128,13 +143,6 @@
   }
   .aktuell .dot { background: #80ccfe; }
   .now.has-cam .aktuell { display: inline-flex; }
-  .chans { margin-left: auto; display: grid; gap: 6px; }
-  .chan { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; font-family: var(--mono); }
-  .chan.on { color: var(--blue); }
-  .chan-track { display: flex; gap: 3px; padding: 3px; background: #19242e; border-radius: 2px; }
-  .chan.on .chan-track { background: #21394f; }
-  .chan-track i { width: 5px; height: 5px; border-radius: 1px; background: #344654; display: block; }
-  .chan.on .chan-track i { background: #67c3ff; }
   #pilot { background: linear-gradient(#2b313a, #22272f); }
   .pilot-top { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; margin-bottom: 8px; }
   .state { font-size: 28px; margin: 0; letter-spacing: -0.04em; }
@@ -249,9 +257,8 @@
   @media (max-width: 700px) {
     .cam-row { grid-template-columns: 1fr 1fr; }
     header.toolbar { flex-wrap: wrap; }
-    .modes { margin: 0; }
+    .mode-cluster { margin: 0; }
     #meters { grid-template-columns: 1fr; }
-    .chans { display: none; }
   }
   .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
   .error { color: #ffb0aa; min-height: 1.2em; }
@@ -310,9 +317,17 @@
     <div class="badge" aria-hidden="true">▣</div>
     <h1>Auto Pilot <span>ATEM Video Switcher · Kameraklipp</span></h1>
   </div>
-  <div class="modes">
-    <button type="button" id="repetition">Repetition</button>
-    <button type="button" id="live">Live</button>
+  <div class="mode-cluster">
+    <div class="modes">
+      <button type="button" id="repetition">Repetition</button>
+      <button type="button" id="live">Live</button>
+    </div>
+    <button type="button" class="power" id="power" aria-label="Stäng av programmet" title="Stäng av programmet">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <path d="M12 3v8"></path>
+        <path d="M7.2 6.4a7 7 0 1 0 9.6 0"></path>
+      </svg>
+    </button>
   </div>
   <div class="tools">
     <div id="companion" class="pill">Companion: ej testad</div>
@@ -337,7 +352,6 @@
           <div class="name" id="now-name">Ingen kamera än</div>
           <div class="aktuell"><span class="dot"></span>Aktuell</div>
         </div>
-        <div class="chans" id="chans"></div>
       </div>
     </section>
     <section id="pilot">
@@ -351,9 +365,9 @@
         <label class="field">Max sekunder<input id="max" type="number" min="1" max="120" step="1"></label>
       </div>
       <label class="check"><input id="guided" type="checkbox"> Ljudstyrt, klipp i takt med musiken</label>
-      <label class="field">Känslighet<input id="sensitivity" type="range" min="0" max="100" step="1"></label>
+      <label class="field">Tröskel<input id="sensitivity" type="range" min="1.6" max="8.0" step="0.1"></label>
       <p class="sens-readout" id="sens-readout">Tröskel: –</p>
-      <p class="sens-hint">Högre värde = känsligare, mindre toppar räcker.</p>
+      <p class="sens-hint">Lägre värde = känsligare, högre värde = kräver större toppar.</p>
       <div class="laters">
         <button type="button" class="later" disabled>Taktslag<small>kommer i 1.1</small></button>
         <button type="button" class="later" disabled>Återgå till volymtoppar<small>kommer i 1.1</small></button>
@@ -394,6 +408,16 @@
   <div id="safety">Stoppa autopiloten när du vill ta över på mixern. Då skickar appen inga fler knapptryck.</div>
 </footer>
 
+<dialog id="shutdown-dialog">
+  <h2>Stäng av Kameraklipp?</h2>
+  <p class="note" id="shutdown-text">Programmet stängs. Kameran i mixern ligger kvar.</p>
+  <p class="error" id="shutdown-error"></p>
+  <div class="actions">
+    <button type="button" id="shutdown-cancel">Avbryt</button>
+    <button type="button" id="shutdown-confirm">Stäng av</button>
+  </div>
+</dialog>
+<div id="stopped" hidden>Kameraklipp är avstängt. Du kan stänga den här fliken.</div>
 <dialog id="qr-dialog">
   <img id="qr-large" alt="QR-kod till iPad-länken" width="280" height="280">
   <p id="qr-url"></p>
@@ -438,7 +462,7 @@
     <label class="field">Min sekunder<input id="dmin" type="number" min="1" max="120" step="1"></label>
     <label class="field">Max sekunder<input id="dmax" type="number" min="1" max="120" step="1"></label>
   </div>
-  <label class="field">Känslighet<input id="dsens" type="number" min="0" max="100" step="1"></label>
+  <label class="field">Tröskel (dB)<input id="dsens" type="number" min="1.6" max="8.0" step="0.1"></label>
   <label class="field">Sekunder helt noll innan lampan blir orange<input id="orange" type="number" min="1" max="30" step="1"></label>
   <label class="check"><input id="dguided" type="checkbox"> Ljudstyrt</label>
   <p class="error" id="dialog-error"></p>
@@ -455,6 +479,13 @@ let devices = [];
 let deviceError = "";
 let meterLive = false;
 let meterSource = null;
+let lastMeter = null;
+let thresholdBusy = false;
+let stopped = false;
+let tickTimer = 0;
+const MIN_PEAK_DB = 1.6;
+const MAX_PEAK_DB = 8.0;
+const PEAK_SPAN_DB = MAX_PEAK_DB - MIN_PEAK_DB;
 
 function esc(value) {
   return String(value).replace(/[&<>"']/g, (ch) => ({
@@ -474,14 +505,6 @@ async function post(url, body) {
   return data;
 }
 
-function chanHtml(cameras) {
-  return cameras.map((camera) => {
-    const on = camera.active ? " on" : "";
-    const segs = Array.from({length: 15}, () => "<i></i>").join("");
-    return `<div class="chan${on}"><span>${String(camera.number).padStart(2, "0")}</span><div class="chan-track">${segs}</div></div>`;
-  }).join("");
-}
-
 function logHtml(lines) {
   if (!lines.length) return "<li>Inga klipp än.</li>";
   return lines.map((line, index) => {
@@ -492,7 +515,45 @@ function logHtml(lines) {
   }).join("");
 }
 
+function dbText(value) {
+  return Number(value).toFixed(1).replace(".", ",").replace("-", "−");
+}
+
+function sensitivityToDb(value) {
+  const scaled = Math.max(0, Math.min(100, Number(value))) / 100;
+  return MAX_PEAK_DB - PEAK_SPAN_DB * scaled;
+}
+
+function dbToSensitivity(db) {
+  const clamped = Math.max(MIN_PEAK_DB, Math.min(MAX_PEAK_DB, Number(db)));
+  return Math.round(((MAX_PEAK_DB - clamped) / PEAK_SPAN_DB) * 100);
+}
+
+function showThresholdDb(db) {
+  $("sens-readout").textContent = "Tröskel: +" + dbText(db) + " dB över medel";
+}
+
+function previewThreshold(db) {
+  showThresholdDb(db);
+  if (!lastMeter) return;
+  const ratioDb = Number(db);
+  let thresholdDb;
+  if (lastMeter.baseline_silent) {
+    const sensitivity = (MAX_PEAK_DB - ratioDb) / PEAK_SPAN_DB;
+    const floor = Math.max(1e-4, 0.08 - 0.06 * sensitivity);
+    thresholdDb = 20 * Math.log10(floor);
+  } else {
+    const extra = Math.max(
+      0,
+      Number(lastMeter.threshold_db) - (Number(lastMeter.baseline_db) + Number(lastMeter.ratio_db))
+    );
+    thresholdDb = Number(lastMeter.baseline_db) + ratioDb + extra;
+  }
+  $("mark-thr").style.left = dbToPct(thresholdDb) + "%";
+}
+
 function render(status) {
+  if (stopped) return;
   latest = status;
   document.body.classList.toggle("is-live", status.mode === "live");
   $("repetition").classList.toggle("on", status.mode === "repetition");
@@ -523,7 +584,6 @@ function render(status) {
     $("now-num").textContent = "00";
     $("now-name").textContent = "Ingen kamera än";
   }
-  $("chans").innerHTML = chanHtml(status.cameras || []);
   const on = status.autopilot;
   $("state").textContent = on ? "PÅ" : "AV";
   $("go").textContent = on ? "Stoppa autopilot" : "Starta autopilot";
@@ -532,7 +592,9 @@ function render(status) {
   if (!dialogOpen && document.activeElement !== $("min")) $("min").value = status.settings.interval_min;
   if (!dialogOpen && document.activeElement !== $("max")) $("max").value = status.settings.interval_max;
   if (!dialogOpen) $("guided").checked = status.settings.audio_guided;
-  if (!dialogOpen && document.activeElement !== $("sensitivity")) $("sensitivity").value = status.settings.sensitivity;
+  if (!dialogOpen && !thresholdBusy && document.activeElement !== $("sensitivity")) {
+    $("sensitivity").value = sensitivityToDb(status.settings.sensitivity).toFixed(1);
+  }
   ["min", "max", "guided", "sensitivity"].forEach((id) => { $(id).disabled = dialogOpen; });
   if (!meterLive) noteMeter(status.meter);
   const tiles = status.cameras.map((camera) => {
@@ -573,6 +635,7 @@ function render(status) {
 }
 
 async function tick() {
+  if (stopped) return;
   try {
     const response = await fetch("/api/status");
     if (!response.ok) throw new Error("status");
@@ -581,6 +644,7 @@ async function tick() {
       $("banner").dataset.link = "";
     }
   } catch (error) {
+    if (stopped) return;
     $("banner").hidden = false;
     $("banner").textContent = "Kontrollrummet tappade kontakten med appen på datorn.";
     $("banner").dataset.link = "lost";
@@ -588,7 +652,7 @@ async function tick() {
 }
 
 function startMeterStream() {
-  if (!window.EventSource) return;
+  if (stopped || !window.EventSource) return;
   if (meterSource) return;
   try {
     meterSource = new EventSource("/api/meter");
@@ -602,7 +666,7 @@ function startMeterStream() {
         meterSource.close();
         meterSource = null;
       }
-      setTimeout(startMeterStream, 1500);
+      if (!stopped) setTimeout(startMeterStream, 1500);
     };
   } catch (error) {
     meterLive = false;
@@ -642,7 +706,76 @@ $("live").addEventListener("click", async () => {
 $("min").addEventListener("change", () => savePartial({interval_min: Number($("min").value)}));
 $("max").addEventListener("change", () => savePartial({interval_max: Number($("max").value)}));
 $("guided").addEventListener("change", () => savePartial({audio_guided: $("guided").checked}));
-$("sensitivity").addEventListener("change", () => savePartial({sensitivity: Number($("sensitivity").value)}));
+function holdThreshold() {
+  thresholdBusy = true;
+}
+function releaseThreshold() {
+  thresholdBusy = false;
+}
+$("sensitivity").addEventListener("pointerdown", holdThreshold);
+$("sensitivity").addEventListener("input", () => {
+  holdThreshold();
+  previewThreshold($("sensitivity").value);
+});
+let thresholdSaving = false;
+$("sensitivity").addEventListener("change", () => {
+  previewThreshold($("sensitivity").value);
+  thresholdSaving = true;
+  saveQueue = saveQueue.then(async () => {
+    await savePartialNow({sensitivity: dbToSensitivity($("sensitivity").value)});
+  }).catch(() => {}).finally(() => {
+    thresholdSaving = false;
+    releaseThreshold();
+  });
+});
+function endThresholdGesture() {
+  setTimeout(() => {
+    if (!thresholdSaving) releaseThreshold();
+  }, 0);
+}
+$("sensitivity").addEventListener("pointerup", endThresholdGesture);
+$("sensitivity").addEventListener("pointercancel", endThresholdGesture);
+$("power").addEventListener("click", () => {
+  const running = latest && latest.autopilot;
+  $("shutdown-text").textContent = running
+    ? "Programmet stängs och autopiloten stoppas. Kameran i mixern ligger kvar."
+    : "Programmet stängs. Kameran i mixern ligger kvar.";
+  $("shutdown-error").textContent = "";
+  $("shutdown-confirm").disabled = false;
+  $("shutdown-dialog").showModal();
+});
+$("shutdown-cancel").addEventListener("click", () => $("shutdown-dialog").close());
+$("shutdown-dialog").addEventListener("click", (event) => {
+  if (event.target === $("shutdown-dialog")) $("shutdown-dialog").close();
+});
+$("shutdown-confirm").addEventListener("click", async () => {
+  $("shutdown-confirm").disabled = true;
+  $("shutdown-error").textContent = "";
+  try {
+    const data = await post("/api/shutdown", {confirm: true});
+    if (data._ok && data.stopping) {
+      $("shutdown-dialog").close();
+      showStopped();
+      return;
+    }
+  } catch (error) {
+  }
+  $("shutdown-confirm").disabled = false;
+  $("shutdown-error").textContent = "Kunde inte stänga av programmet. Försök igen eller stäng i Terminalen.";
+});
+
+function showStopped() {
+  stopped = true;
+  if (tickTimer) clearInterval(tickTimer);
+  tickTimer = 0;
+  if (meterSource) {
+    meterSource.close();
+    meterSource = null;
+  }
+  meterLive = false;
+  $("banner").hidden = true;
+  $("stopped").hidden = false;
+}
 
 function openQr() {
   const links = (latest && latest.links) || {};
@@ -657,6 +790,7 @@ $("qr-dialog").addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && $("qr-dialog").open) $("qr-dialog").close();
+  if (event.key === "Escape" && $("shutdown-dialog").open) $("shutdown-dialog").close();
 });
 $("tiles").addEventListener("change", (event) => {
   const input = event.target;
@@ -717,7 +851,7 @@ function readDraftFromForm() {
   draft.audio_channel = Number($("channel").value);
   draft.interval_min = Number($("dmin").value);
   draft.interval_max = Number($("dmax").value);
-  draft.sensitivity = Number($("dsens").value);
+  draft.sensitivity = dbToSensitivity($("dsens").value);
   draft.orange_after_seconds = Number($("orange").value);
   draft.audio_guided = $("dguided").checked;
   document.querySelectorAll("#cam-edit [data-i]").forEach((input) => {
@@ -745,7 +879,7 @@ $("open-settings").addEventListener("click", () => {
   $("mixer").value = draft.mixer;
   $("dmin").value = draft.interval_min;
   $("dmax").value = draft.interval_max;
-  $("dsens").value = draft.sensitivity;
+  $("dsens").value = sensitivityToDb(draft.sensitivity).toFixed(1);
   $("orange").value = draft.orange_after_seconds;
   $("dguided").checked = draft.audio_guided;
   $("dialog-error").textContent = "";
@@ -845,7 +979,8 @@ let holdUntil = 0;
 let releaseTarget = SCALE_MIN;
 let meterSeen = false;
 function noteMeter(meter) {
-  if (!meter) return;
+  if (!meter || stopped) return;
+  lastMeter = meter;
   meterSeen = true;
   const peak = Number(meter.peak_db);
   const current = Number(meter.db);
@@ -857,14 +992,9 @@ function noteMeter(meter) {
     holdUntil = performance.now() + HOLD_MS;
   }
   $("mark-base").style.left = dbToPct(meter.baseline_db) + "%";
-  $("mark-thr").style.left = dbToPct(meter.threshold_db) + "%";
-  if (meter.margin_db != null) {
-    const dbText = (value) => Number(value).toFixed(1).replace(".", ",").replace("-", "−");
-    if (meter.baseline_silent) {
-      $("sens-readout").textContent = "Tröskel: " + dbText(meter.threshold_db) + " dBFS i tystnad (+" + dbText(meter.ratio_db) + " dB vid musik)";
-    } else {
-      $("sens-readout").textContent = "Tröskel: +" + dbText(meter.margin_db) + " dB över medel";
-    }
+  if (!thresholdBusy) {
+    $("mark-thr").style.left = dbToPct(meter.threshold_db) + "%";
+    if (meter.ratio_db != null) showThresholdDb(meter.ratio_db);
   }
   if (meter.is_peak) {
     const lamp = $("peak-lamp");
@@ -898,7 +1028,7 @@ function drawMeter(now) {
 }
 requestAnimationFrame(drawMeter);
 tick();
-setInterval(tick, 400);
+tickTimer = setInterval(tick, 400);
 startMeterStream();
 </script>
 </body>

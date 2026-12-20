@@ -7,6 +7,46 @@ pause() {
   read -r _
 }
 
+install_jubal_launcher() {
+  # Never fail the start if the shortcut cannot be written.
+  local starta bin launcher zshrc path_line wanted current changed
+  starta="$(pwd)/Starta.command"
+  bin="${HOME}/.local/bin"
+  launcher="${bin}/Jubal"
+  zshrc="${HOME}/.zshrc"
+  path_line='export PATH="$HOME/.local/bin:$PATH"'
+  wanted="$(printf '#!/bin/bash\n# Start Kameraklipp from any Terminal window.\nexec %s "$@"\n' "$(printf '%q' "$starta")")"
+  changed=0
+  mkdir -p "$bin" 2>/dev/null || return 0
+  current=""
+  if [ -f "$launcher" ]; then
+    current="$(cat "$launcher" 2>/dev/null || true)"
+  fi
+  if [ "$current" != "$wanted" ]; then
+    printf '%s' "$wanted" > "$launcher" 2>/dev/null || return 0
+    chmod +x "$launcher" 2>/dev/null || return 0
+    changed=1
+  elif [ ! -x "$launcher" ]; then
+    chmod +x "$launcher" 2>/dev/null || return 0
+    changed=1
+  fi
+  if [ ! -f "$zshrc" ] || ! grep -F "$path_line" "$zshrc" >/dev/null 2>&1; then
+    printf '\n%s\n' "$path_line" >> "$zshrc" 2>/dev/null || return 0
+    changed=1
+  fi
+  if [ "$changed" -eq 1 ]; then
+    echo "Kommandot Jubal är klart. Öppna ett nytt terminalfönster så kan du starta genom att skriva Jubal."
+  fi
+  return 0
+}
+
+if [ "${1:-}" = "--install-launcher" ]; then
+  install_jubal_launcher
+  exit 0
+fi
+
+install_jubal_launcher
+
 echo "Kameraklipp startar…"
 
 if ! command -v python3 >/dev/null 2>&1; then

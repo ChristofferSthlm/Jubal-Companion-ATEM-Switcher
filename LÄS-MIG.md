@@ -4,7 +4,7 @@ Kameraklipp (Auto Pilot) är ett litet program på din Mac. Det lyssnar på ljud
 
 Webbsidan är fjärrkontrollen. Du öppnar den på Macen eller på en iPad i samma nät.
 
-Version 1.0.1 startas från Terminal. Det finns ingen åtkomstkod och inget startfönster.
+Version 1.0.2 startas från Terminal. Det finns ingen åtkomstkod och inget startfönster.
 
 ## 1. Installera Python
 
@@ -17,8 +17,8 @@ Använd inte den gamla Python som följde med äldre macOS.
 ## 2. Första starten
 
 1. Lägg mappen där du vill ha den, till exempel i Dokument.
-2. Dubbelklicka på `Starta.command`.
-3. Terminal öppnas. Första gången skapas en verktygslåda och tilläggen hämtas. Det kräver nätverk och kan ta en stund. Du behöver inte skriva något. Om verktygslådan blev halvklar (till exempel att nätverket dog mitt i) försöker nästa start hämta tilläggen igen. Står det ett fel i Terminal väntar fönstret på att du trycker retur, så texten hinner läsas.
+2. Dubbelklicka på `Starta.command`. Efter första starten kan du också öppna Terminal och skriva `Jubal`.
+3. Terminal öppnas. Första gången skapas en verktygslåda och tilläggen hämtas. Det kräver nätverk och kan ta en stund. Du behöver inte skriva något. Om verktygslådan blev halvklar (till exempel att nätverket dog mitt i) försöker nästa start hämta tilläggen igen. Står det ett fel i Terminal väntar fönstret på att du trycker retur, så texten hinner läsas. Första gången, och om programmappen har flyttats, läggs kommandot `Jubal` till. Öppna då ett nytt terminalfönster innan du skriver `Jubal`.
 4. Om macOS säger att filen inte kan öppnas: högerklicka på `Starta.command`, välj Öppna, och bekräfta.
 5. Om du fick programmet som en zip-fil och dubbelklick inte öppnar Terminal alls, kan filen ha tappat sin körbarhet när den packades upp. Öppna Terminal, gå till mappen och skriv `chmod +x Starta.command`. Dubbelklicka sedan igen.
 
@@ -66,8 +66,8 @@ Programmet startar alltid **av** och i **Repetition**.
 - **Repetition** räknar ut klippen och skriver dem i klipploggen. Ingenting skickas till Companion. Prova alltid här först.
 - **Live** trycker på knapparna. Bytet sker i sändningen. Du måste bekräfta bytet till Live.
 - **Starta autopilot** sätter igång klippen. **Stoppa autopilot** gör att appen slutar trycka, så att du kan ta över på mixern själv.
-- Klippen kommer med 8–25 sekunders mellanrum som grund. Mellanrummet blir kortare bara när musiken stiger över de senaste 15 sekunderna. En jämn nivå, vare sig den är svag eller stark, använder hela intervallet. Ungefär 6 dB över den senaste nivån ger det kortaste mellanrummet. Känsligheten ställer du in själv. Om ingen volymtopp kommer kan klippet dröja ungefär 2 sekunder längre än det längsta intervallet. Då står det "på tid" i loggen.
-- Nivåmätaren visar ljudet i dBFS och följer musiken flera gånger i sekunden. Grönt är under −18, gult mellan −18 och −6, rött över −6. Bredvid den visar **Toppar** samma nivå, och var motorn lägger tröskeln, med egen skala och lampa. Under **Känslighet** står tröskeln. I tystnad står den i dBFS, och när musiken är igång står hur många dB över medelnivån en topp måste nå. Högre värde betyder känsligare: mindre toppar räcker. Klicka på QR-koden om du vill förstora den för iPaden. Tröskeln följer precis de senaste 15 sekunderna, inte äldre musik: en stark passage är bortglömd efter 15 sekunder. I en svag sång ligger tröskeln lägre, i en stark högre. Brus och väsning räknas inte som musik. Innan de 15 sekunderna har fyllts med musik används det äldre, fasta golvet, så att den första tonen efter en tystnad inte räknas som en topp. Lampan blinkar när motorn hör en topp, även när autopiloten är av, så du kan prova känsligheten först.
+- Klippen kommer med 8–25 sekunders mellanrum som grund. Mellanrummet blir kortare bara när musiken stiger över de senaste 15 sekunderna. En jämn nivå, vare sig den är svag eller stark, använder hela intervallet. Ungefär 6 dB över den senaste nivån ger det kortaste mellanrummet. Tröskeln ställer du in själv. Om ingen volymtopp kommer kan klippet dröja ungefär 2 sekunder längre än det längsta intervallet. Då står det "på tid" i loggen.
+- Nivåmätaren visar ljudet i dBFS och följer musiken flera gånger i sekunden. Grönt är under −18, gult mellan −18 och −6, rött över −6. Bredvid den visar **Toppar** samma nivå, och var motorn lägger tröskeln, med egen skala och lampa. Under **Tröskel** står hur många dB över medel en topp måste nå. Dra i reglaget: texten och det vita strecket följer med direkt. Vänster är 1,6 dB och mest känsligt. Höger är 8,0 dB och kräver större toppar. Lägre värde = känsligare, högre värde = kräver större toppar. Klicka på QR-koden om du vill förstora den för iPaden. Tröskeln följer precis de senaste 15 sekunderna, inte äldre musik: en stark passage är bortglömd efter 15 sekunder. I en svag sång ligger tröskeln lägre, i en stark högre. Brus och väsning räknas inte som musik. Innan de 15 sekunderna har fyllts med musik används det äldre, fasta golvet, så att den första tonen efter en tystnad inte räknas som en topp. Lampan blinkar när motorn hör en topp, även när autopiloten är av, så du kan prova tröskeln först.
 - Taktslag och knappen Återgå till volymtoppar syns, men de är avstängda. De kommer i version 1.1.
 - Signallampan är grön när det finns ljud. Den blir orange när signalen varit helt noll i några sekunder (3 som standard), och röd med texten **Ingen signal** efter mer än en minut. Appen fortsätter att klippa, och varningsraden säger till om du behöver kolla ljudet.
 - Om Companion inte svarar visas det i varningsraden och i loggen. Ett misslyckat klipp görs inte om. Efter två missar i rad stängs autopiloten av.
@@ -90,7 +90,7 @@ Första gången, efter att `Starta.command` har skapat verktygslådan, kan du i 
 
 ## 7. Avsluta
 
-Tryck Ctrl+C i Terminal. Om läget är Live frågar programmet först. Kameran som ligger på Program i mixern ligger kvar. Appen skickar inget mer.
+Tryck på den röda avstängningsknappen bredvid **Repetition | Live**, och bekräfta **Stäng av**. Du kan också trycka Ctrl+C i Terminal. Om läget är Live frågar Terminal först. Kameran som ligger på Program i mixern ligger kvar. Appen skickar inget mer.
 
 ## 8. Var saker sparas
 
