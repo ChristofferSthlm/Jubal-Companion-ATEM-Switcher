@@ -6,294 +6,339 @@
 <title>Auto Pilot – ATEM Video Switcher</title>
 <style>
   :root {
-    --bg: #12140f;
-    --card: #1c2118;
-    --line: #34392c;
-    --text: #f4f1e8;
-    --muted: #b4b09f;
-    --green: #3cba6f;
+    --bg: #191c21;
+    --text: #eef1f7;
+    --muted: #a9b2c1;
+    --line: #3c434e;
+    --blue: #80ccfe;
+    --green: #58d7a0;
     --orange: #e0a04a;
-    --red: #d6453d;
-    --gold: #c6a15a;
+    --red: #e5534b;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+    --mono: 'IBM Plex Mono', 'SF Mono', ui-monospace, Menlo, monospace;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body {
     background: var(--bg);
     color: var(--text);
-    font: 18px/1.35 ui-sans-serif, system-ui, sans-serif;
+    font: 15px/1.35 var(--sans);
     min-height: 100vh;
   }
-  body.is-live { box-shadow: inset 0 8px 0 var(--red); }
+  body.is-live { box-shadow: inset 0 4px 0 #c23b3b; }
   button, input, select { font: inherit; color: inherit; }
-  button { touch-action: manipulation; }
-  header {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 16px;
+  button { touch-action: manipulation; cursor: pointer; }
+  .mono, .num, #now-num, #level-readout, .stamp, input[type="number"] { font-family: var(--mono); }
+  header.toolbar {
+    display: flex;
     align-items: center;
-    padding: 16px 20px 8px;
+    gap: 14px;
+    min-height: 72px;
+    padding: 12px 20px;
+    background: linear-gradient(#323842, #22272f);
   }
-  h1 { font-size: 28px; line-height: 1.1; margin: 0; letter-spacing: -0.03em; }
-  h1 span, .sub { display: block; color: var(--muted); font-size: 14px; font-weight: 500; letter-spacing: 0; margin-top: 4px; }
-  .qr-box { text-align: center; }
-  .qr-open { padding: 0; border: 0; background: transparent; cursor: pointer; }
-  .qr-box img { width: 132px; height: 132px; background: #f4f1ea; border-radius: 8px; display: block; }
-  .qr-box p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
-  #qr-dialog { width: min(420px, calc(100vw - 24px)); text-align: center; background: #fff; color: #14160f; }
-  #qr-large { width: 280px; height: 280px; background: #fff; display: block; margin: 8px auto 12px; }
-  #qr-url { margin: 0 0 12px; font-size: 16px; word-break: break-all; }
-  #qr-close { min-height: 48px; min-width: 120px; font-size: 18px; background: #14160f; color: #f4f1e8; border: 0; cursor: pointer; }
-  .topline { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 0 20px 12px; }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .badge {
+    width: 38px; height: 38px; border-radius: 8px; flex: none;
+    display: grid; place-items: center;
+    background: linear-gradient(#3e5367, #263343);
+    border: 1px solid #536779; color: #d7ecfb; font-size: 18px;
+  }
+  h1 { font-size: 20px; line-height: 1.1; margin: 0; font-weight: 650; }
+  h1 span { display: block; color: var(--muted); font-size: 11px; font-weight: 500; margin-top: 2px; }
+  .modes {
+    display: flex; gap: 3px; padding: 3px; margin: 0 auto;
+    background: #13171d; border: 1px solid #0e1116; border-radius: 8px;
+  }
+  .modes button {
+    min-height: 34px; padding: 6px 16px; border: 1px solid transparent;
+    border-radius: 5px; background: transparent; color: var(--muted); font-weight: 600;
+  }
+  #repetition.on {
+    background: linear-gradient(#3b5972, #2c4359);
+    border-color: #6186a5; color: #e4f3ff;
+  }
+  #repetition.on::before, #live.on::before {
+    content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 2px;
+    margin-right: 8px; background: #80ccfe; vertical-align: middle;
+  }
+  #live.on {
+    background: linear-gradient(#8a3030, #6a2424);
+    border-color: #c45a5a; color: #ffe8e6; font-weight: 700;
+  }
+  #live.on::before { background: #ffb7bf; }
+  .tools { display: flex; align-items: center; gap: 9px; margin-left: auto; }
   .pill, .lamp {
-    display: inline-flex; align-items: center; gap: 8px;
-    border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; background: var(--card);
+    display: inline-flex; align-items: center; gap: 7px;
+    border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 500;
   }
-  .dot { width: 14px; height: 14px; border-radius: 50%; background: #6d6a60; }
-  .lamp-green .dot { background: var(--green); }
-  .lamp-orange .dot { background: var(--orange); }
-  .lamp-red .dot { background: var(--red); }
-  .lamp-red { color: #ffd0cc; }
-  .pill.ok { color: var(--green); }
-  .pill.bad { color: #ffb0aa; }
+  #companion { background: #252a31; border: 1px solid #48505b; color: var(--muted); }
+  #companion.ok { color: var(--green); }
+  #companion.bad { color: #ffb0aa; }
+  .lamp { background: #252a31; border: 1px solid #48505b; color: var(--muted); }
+  .dot { width: 6px; height: 6px; border-radius: 2px; background: #6d7380; }
+  .lamp-green { background: #18342e; border-color: #315a4d; color: #58d7a0; }
+  .lamp-green .dot { background: #58d7a0; }
+  .lamp-orange { background: #3a2d20; border-color: #655039; color: #f4b964; }
+  .lamp-orange .dot { background: #f4b964; }
+  .lamp-red { background: #3a2428; border-color: #6a3d42; color: #ffb7bf; }
+  .lamp-red .dot { background: #e5534b; }
+  .qr-box { text-align: center; }
+  .qr-open { padding: 0; border: 0; background: transparent; }
+  .qr-box img { width: 48px; height: 48px; background: #fff; border-radius: 4px; display: block; }
+  .qr-box p { display: none; }
   .gear {
-    margin-left: auto; min-width: 52px; min-height: 52px; border-radius: 12px;
-    border: 1px solid var(--line); background: var(--card); font-size: 26px;
+    width: 36px; height: 36px; border-radius: 7px; font-size: 18px;
+    background: linear-gradient(#3b424d, #292e37); border: 1px solid #505965;
   }
+  #qr-dialog { width: min(420px, calc(100vw - 24px)); text-align: center; background: #fff; color: #121519; }
+  #qr-large { width: 280px; height: 280px; background: #fff; display: block; margin: 8px auto 12px; }
+  #qr-url { margin: 0 0 12px; font-size: 16px; word-break: break-all; font-family: var(--mono); }
+  #qr-close { min-height: 44px; min-width: 120px; background: #22272f; color: #eef1f7; border: 0; border-radius: 8px; }
   .banner {
-    margin: 0 20px 12px; padding: 14px 16px; background: var(--red); color: white;
-    border-radius: 12px; font-size: 20px; font-weight: 650;
+    margin: 10px 20px 0; padding: 10px 14px; background: #8a3030; color: white;
+    border-radius: 8px; font-size: 16px; font-weight: 650;
   }
   .banner[hidden] { display: none; }
-  main { padding: 0 20px 28px; display: grid; gap: 16px; }
-  .stage { display: grid; gap: 16px; }
+  main { padding: 14px 20px 20px; display: grid; gap: 12px; }
+  .stage { display: grid; gap: 12px; }
   @media (min-width: 900px) {
     .stage { grid-template-columns: 1.15fr 0.85fr; }
   }
   section {
-    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px;
+    background: linear-gradient(#242a32, #1f242b);
+    border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px;
   }
-  h2 { margin: 0 0 12px; font-size: 15px; color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase; }
-  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-  .modes button, .go, .row button, dialog button {
-    min-height: 56px; border-radius: 12px; border: 1px solid var(--line); background: #12140f;
+  h2 {
+    margin: 0 0 10px; font-size: 10px; color: var(--muted);
+    letter-spacing: 0.13em; text-transform: uppercase; font-weight: 650;
   }
-  .modes button.on { outline: 2px solid var(--gold); }
-  #live.on { background: var(--red); border-color: var(--red); color: white; font-weight: 700; }
-  .now { min-height: 180px; display: grid; align-content: center; }
-  .now .num { font-size: 72px; line-height: 0.9; letter-spacing: -0.04em; }
-  .now .name { font-size: 28px; margin-top: 8px; }
-  .go { width: 100%; font-size: 22px; font-weight: 700; margin-bottom: 8px; }
-  .go.on { background: #243224; border-color: var(--green); }
-  .state { font-size: 42px; margin: 0 0 10px; letter-spacing: -0.04em; }
+  .now { min-height: 150px; }
+  .display {
+    display: flex; gap: 18px; align-items: center; min-height: 112px;
+    padding: 12px 16px; border-radius: 6px;
+    background: linear-gradient(#121e28, #0d141c); border: 1px solid #121519;
+  }
+  .now .num { font-size: 64px; line-height: 0.9; color: var(--blue); font-weight: 500; }
+  .now .name { font-size: 24px; font-weight: 650; }
+  .aktuell {
+    display: none; align-items: center; gap: 7px; margin-top: 6px;
+    background: #203548; border: 1px solid #30516b; color: var(--blue);
+    border-radius: 6px; padding: 4px 10px; font-size: 12px; width: fit-content;
+  }
+  .aktuell .dot { background: #80ccfe; }
+  .now.has-cam .aktuell { display: inline-flex; }
+  .chans { margin-left: auto; display: grid; gap: 6px; }
+  .chan { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; font-family: var(--mono); }
+  .chan.on { color: var(--blue); }
+  .chan-track { display: flex; gap: 3px; padding: 3px; background: #19242e; border-radius: 2px; }
+  .chan.on .chan-track { background: #21394f; }
+  .chan-track i { width: 5px; height: 5px; border-radius: 1px; background: #344654; display: block; }
+  .chan.on .chan-track i { background: #67c3ff; }
+  #pilot { background: linear-gradient(#2b313a, #22272f); }
+  .pilot-top { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .state { font-size: 28px; margin: 0; letter-spacing: -0.04em; }
+  .go {
+    width: 100%; min-height: 48px; border-radius: 8px; font-size: 18px; font-weight: 700;
+    background: linear-gradient(#2f6a58, #245445); border: 1px solid #3c6255; color: #e8fff4;
+  }
+  .go.on {
+    background: linear-gradient(#563541, #432b35); border-color: #825761; color: #ffe8ec;
+  }
+  .go.on::before {
+    content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px;
+    background: #ffb7bf; vertical-align: middle;
+  }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  label.field { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
-  input[type="number"], input[type="text"], input[type="range"], select {
-    width: 100%; min-height: 48px; border-radius: 10px; border: 1px solid var(--line);
-    background: #12140f; padding: 8px 10px;
+  label.field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+  input[type="number"], input[type="text"], select {
+    width: 100%; min-height: 40px; border-radius: 6px; border: 1px solid #434b58;
+    background: #13171d; padding: 8px 10px;
   }
-  .check { display: flex; align-items: center; gap: 10px; min-height: 48px; }
-  .later { opacity: 0.45; width: 100%; margin-top: 8px; text-align: left; padding: 12px; }
-  .later small { display: block; color: var(--gold); }
-  .level-wrap { margin-top: 12px; }
-  .level-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
-  .level-track { position: relative; height: 22px; background: #0c0e0b; border: 1px solid var(--line); border-radius: 6px; }
-  .level-clip { position: absolute; top: 0; bottom: 0; left: 0; width: 0; overflow: hidden; border-radius: 6px; }
-  .level-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 100px;
-    background: linear-gradient(90deg, #3cba6f 0% 70%, #e0a04a 70% 90%, #e24b4b 90% 100%); }
-  .level-hold { position: absolute; top: 2px; bottom: 2px; width: 2px; background: #f4f1e8; left: 0; }
-  .level-marks { position: relative; height: 16px; margin-top: 2px; }
-  .level-marks span { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--muted); }
-  .peak-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
-  .peak-head span { color: var(--muted); font-size: 13px; }
-  .peak-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin-top: 8px; }
-  .peak-track { position: relative; height: 14px; background: #0c0e0b; border: 1px solid var(--line); border-radius: 6px; }
-  .peak-clip { position: absolute; inset: 0; width: 0; overflow: hidden; border-radius: 6px; }
-  .peak-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 100px;
-    background: linear-gradient(90deg, #3cba6f 0% 70%, #e0a04a 70% 90%, #e24b4b 90% 100%); }
-  .mark { position: absolute; top: -3px; bottom: -3px; width: 2px; z-index: 2; }
-  .sens-readout { margin: 2px 0 0; font-size: 14px; }
+  input[type="range"] {
+    width: 100%; min-height: 28px; accent-color: #69bdf7;
+  }
+  input[type="checkbox"] { accent-color: #77c1f8; width: 16px; height: 16px; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+  .later {
+    width: 100%; margin-top: 8px; text-align: left; padding: 8px 10px;
+    background: #252a31; border: 1px solid #414954; color: #a3acb9; border-radius: 6px;
+  }
+  .later small { display: block; color: #a3acb9; }
+  .laters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sens-readout { margin: 2px 0 0; font-size: 13px; font-family: var(--mono); color: var(--blue); }
   .sens-hint { margin: 0; color: var(--muted); font-size: 12px; }
-  .mark.base { background: #8eb4d4; }
-  .mark.thr { background: #f4f1e8; }
-  .peak-lamp { width: 22px; height: 22px; border-radius: 50%; background: #2a2e26; border: 1px solid var(--line); }
-  .peak-lamp.on { background: #e0a04a; box-shadow: 0 0 10px #e0a04a; }
-  .peak-key { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+  #cams { background: #252a32; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
   .tile {
-    display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center;
-    border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-height: 84px; background: #12140f;
+    display: flex; align-items: center; gap: 8px;
+    border: 1px solid #464f5b; border-radius: 6px; padding: 8px 9px; min-height: 42px;
+    background: linear-gradient(#323944, #262c35);
   }
-  .tile.active { outline: 2px solid var(--gold); }
-  .tile .num { font-size: 28px; grid-row: span 2; }
-  .tile input { width: 28px; height: 28px; }
-  #log { list-style: none; margin: 0; padding: 0; height: 280px; max-height: 280px; overflow: auto; }
-  #log li { padding: 8px 0; border-bottom: 1px solid var(--line); }
-  footer { color: var(--muted); padding: 8px 20px 24px; display: grid; gap: 6px; }
+  .tile.active {
+    background: linear-gradient(#304e67, #253b51); border-color: #679ec8;
+  }
+  .tile .num {
+    background: #20252d; border-radius: 4px; padding: 3px 5px; font-size: 11px; color: var(--muted);
+  }
+  .tile.active .num { background: #172e42; color: #a2d9ff; }
+  .tile input { accent-color: #82cbff; }
+  .tile.active input { accent-color: #a2d9ff; }
+  #meters {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px; background: #232831;
+  }
+  .level-head, .peak-head { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  #level-readout { color: var(--blue); font-size: 13px; }
+  .meter-track {
+    position: relative; display: flex; gap: 2px; align-items: stretch;
+    height: 18px; padding: 3px; background: #11161c; border: 1px solid #0c0f13; border-radius: 3px;
+  }
+  .led { flex: 1; border-radius: 1px; background: #29343e; }
+  .led.hot { background: #39353a; }
+  .led.on.g1 { background: #35b779; }
+  .led.on.g2 { background: #45cf83; }
+  .led.on.y1 { background: #d8b052; }
+  .led.on.y2 { background: #ebaf55; }
+  .led.on.r { background: #e5534b; }
+  .level-hold, .mark {
+    position: absolute; top: 1px; bottom: 1px; width: 2px; pointer-events: none;
+  }
+  .level-hold { background: #ccd9e2; }
+  .mark.base { background: #81ccff; }
+  .mark.thr { background: #f5f5f7; }
+  .level-marks { position: relative; height: 16px; margin-top: 2px; overflow: hidden; }
+  .level-marks span { position: absolute; transform: translateX(-50%); font-size: 9px; color: #9aa8ba; font-family: var(--mono); white-space: nowrap; }
+  .level-marks span:first-child { transform: none; }
+  .level-marks span:last-child { transform: translateX(-100%); }
+  .peak-lamp { width: 12px; height: 12px; border-radius: 50%; background: #2a3038; border: 1px solid #414954; }
+  .peak-lamp.on { background: #f4b964; box-shadow: 0 0 8px #f4b964; }
+  .peak-key { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+  #log-section { background: #22272f; border-color: #3b424e; padding: 0; overflow: hidden; }
+  #log-section h2 { margin: 0; padding: 10px 14px; background: #2a3039; }
+  #log { list-style: none; margin: 0; padding: 8px; height: 280px; max-height: 280px; overflow: auto; }
+  #log li {
+    display: flex; gap: 10px; align-items: baseline;
+    padding: 7px 8px; margin-bottom: 4px; border-radius: 5px; background: #252b34;
+  }
+  #log li.latest { background: #293746; }
+  .stamp {
+    flex: none; padding: 2px 6px; border-radius: 4px; background: #1c222b; color: var(--muted); font-size: 12px;
+  }
+  #log li.latest .stamp { background: #1d2d3c; color: #d7ecfb; }
+  footer {
+    color: var(--muted); padding: 8px 20px 18px; display: grid; gap: 6px;
+    background: #171a20; border-top: 1px solid #495361; font-size: 12px;
+  }
+  .test-pill {
+    display: inline-block; background: #3a2d20; border: 1px solid #655039;
+    border-radius: 6px; padding: 2px 8px; color: #f0d2a8;
+  }
   dialog {
     width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto;
-    background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 16px;
+    background: linear-gradient(#242a32, #1f242b); color: var(--text);
+    border: 1px solid #3d4551; border-radius: 10px; padding: 16px;
   }
-  dialog::backdrop { background: rgba(0, 0, 0, 0.62); }
-  dialog h2 { font-size: 22px; text-transform: none; letter-spacing: 0; color: var(--text); }
+  dialog::backdrop { background: rgba(8, 10, 14, 0.72); }
+  dialog h2 { font-size: 18px; text-transform: none; letter-spacing: 0; color: var(--text); }
+  dialog button {
+    min-height: 40px; border-radius: 7px; border: 1px solid #505965;
+    background: linear-gradient(#3b424d, #292e37); padding: 0 12px;
+  }
   .cam-edit { display: grid; gap: 8px; margin: 8px 0; }
   .cam-row { display: grid; grid-template-columns: 1.4fr repeat(3, 0.6fr) auto; gap: 8px; align-items: end; }
   @media (max-width: 700px) {
     .cam-row { grid-template-columns: 1fr 1fr; }
+    header.toolbar { flex-wrap: wrap; }
+    .modes { margin: 0; }
+    #meters { grid-template-columns: 1fr; }
+    .chans { display: none; }
   }
   .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
   .error { color: #ffb0aa; min-height: 1.2em; }
   .error:empty { display: none; }
-  .note { color: var(--muted); font-size: 15px; }
+  .note { color: var(--muted); font-size: 14px; }
   @media (min-width: 1100px) and (min-height: 680px) {
     html, body { min-height: 100%; overflow: auto; }
     body {
       min-height: 100%;
       display: grid;
-      grid-template-areas:
-        "head"
-        "top"
-        "banner"
-        "main"
-        "foot";
-      grid-template-rows: auto auto auto auto auto;
-      gap: 6px;
-      padding: 8px 12px 6px;
-      font-size: 15px;
+      grid-template-areas: "head" "banner" "main" "foot";
+      grid-template-rows: auto auto auto auto;
+      gap: 0;
+      padding: 0;
+      font-size: 14px;
     }
-    header { grid-area: head; }
-    .topline { grid-area: top; }
+    header.toolbar { grid-area: head; }
     #banner-slot { grid-area: banner; min-height: 0; }
     main { grid-area: main; }
     footer { grid-area: foot; }
-    body.is-live { box-shadow: inset 0 4px 0 var(--red); }
-    header, .topline, main, footer { padding: 0; }
-    header { gap: 12px; }
-    h1 { font-size: 20px; }
-    h1 span { display: inline; margin: 0 0 0 8px; font-size: 13px; }
-    .qr-box img { width: 56px; height: 56px; }
-    .qr-box p { display: none; }
-    .banner { margin: 0; padding: 6px 12px; font-size: 16px; }
+    .banner { margin: 8px 16px 0; padding: 6px 12px; font-size: 14px; }
     main {
-      min-height: 0;
-      overflow: visible;
-      gap: 8px;
+      min-height: 0; overflow: visible; gap: 8px; padding: 12px 16px;
       grid-template-columns: 1.05fr 0.95fr;
-      grid-template-rows: auto auto auto auto auto;
       grid-template-areas:
-        "modes modes"
         "now pilot"
         "cams pilot"
         "meters meters"
         "log log";
     }
-    .modes { grid-area: modes; margin: 0; }
-    .modes button, #live { min-height: 52px; font-size: 18px; }
     .stage { display: contents; }
-    .now { grid-area: now; min-height: 0; padding: 10px 12px; align-content: center; }
-    .now .num { font-size: 48px; }
-    .now .name { font-size: 20px; margin-top: 2px; }
-    #pilot {
-      grid-area: pilot;
-      min-height: 0;
-      padding: 8px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    #pilot label.field { gap: 1px; font-size: 12px; }
-    #pilot input[type="number"], #pilot input[type="range"] { min-height: 34px; }
+    .now { grid-area: now; min-height: 0; }
+    .now .num { font-size: 52px; }
+    .now .name { font-size: 20px; }
+    #pilot { grid-area: pilot; display: flex; flex-direction: column; gap: 4px; }
+    #pilot input[type="number"] { min-height: 32px; }
     #signal-caption { display: none; }
-    #pilot h2, .now h2, #cams h2, #log-section h2 { margin: 0; }
-    .pilot-top { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
-    .state { margin: 0; font-size: 28px; }
-    .go { margin: 0; min-height: 56px; font-size: 20px; }
-    .check { min-height: 32px; }
-    .laters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .later { margin: 0; min-height: 40px; padding: 4px 8px; font-size: 14px; }
-    #meters {
-      grid-area: meters;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      padding: 8px 12px;
-      align-items: start;
-    }
-    .level-wrap { margin-top: 0; }
-    .level-track, .peak-track { height: 18px; }
-    .peak-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
-    .peak-head span { color: var(--muted); font-size: 13px; }
+    #pilot h2, .now h2, #cams h2 { margin: 0 0 6px; }
+    .go { min-height: 44px; font-size: 16px; }
+    .later { margin: 0; min-height: 36px; }
+    #meters { grid-area: meters; padding: 8px 12px; }
     .peak-key { display: none; }
-    #cams { grid-area: cams; padding: 8px 12px; }
-    .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-    .tile {
-      display: flex;
-      flex-flow: row nowrap;
-      align-items: center;
-      gap: 6px;
-      min-height: 44px;
-      padding: 4px 8px;
-      white-space: nowrap;
-    }
-    .tile .num { grid-row: auto; font-size: 16px; flex: none; }
-    .tile > span:nth-child(2) { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    #cams .check { min-height: 0; flex: none; gap: 4px; font-size: 13px; white-space: nowrap; }
-    #cams .rot { display: none; }
-    #log-section {
-      grid-area: log;
-      min-height: 0;
-      padding: 8px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      overflow: hidden;
-    }
-    #log { flex: none; height: 280px; max-height: 280px; overflow: auto; }
-    #log li { padding: 3px 0; }
-    #signal-caption, .peak-key { margin: 0; font-size: 12px; }
-    footer {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 2px 16px;
-      align-items: baseline;
-      font-size: 12px;
-      line-height: 1.3;
-      white-space: normal;
-      overflow: visible;
-    }
-    footer div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #safety { flex: 1 0 100%; white-space: normal; overflow: visible; text-overflow: clip; }
+    #cams { grid-area: cams; }
+    .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    #log-section { grid-area: log; }
+    #log { height: 280px; max-height: 280px; }
+    .tile .rot { display: none; }
+    footer { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; }
+    #safety { flex: 1 0 100%; }
   }
 </style>
 </head>
 <body>
-<header>
-  <div>
+<header class="toolbar">
+  <div class="brand">
+    <div class="badge" aria-hidden="true">▣</div>
     <h1>Auto Pilot <span>ATEM Video Switcher · Kameraklipp</span></h1>
   </div>
-  <div class="qr-box">
-    <button type="button" class="qr-open" id="qr-open" title="Klicka för att förstora QR-koden" aria-label="Klicka för att förstora QR-koden">
-      <img id="qr" alt="QR-kod till iPad-länken" width="132" height="132">
-    </button>
-    <p>iPad: skanna här</p>
-  </div>
-</header>
-<div class="topline">
-  <div id="companion" class="pill">Companion: ej testad</div>
-  <div id="lamp" class="lamp lamp-wait"><span class="dot"></span><span id="lamp-text">Väntar på ljud</span></div>
-  <button type="button" class="gear" id="open-settings" aria-label="Inställningar">⚙</button>
-</div>
-<div id="banner-slot"><div id="banner" class="banner" hidden></div></div>
-<main>
   <div class="modes">
     <button type="button" id="repetition">Repetition</button>
     <button type="button" id="live">Live</button>
   </div>
+  <div class="tools">
+    <div id="companion" class="pill">Companion: ej testad</div>
+    <div id="lamp" class="lamp lamp-wait"><span class="dot"></span><span id="lamp-text">Väntar på ljud</span></div>
+    <div class="qr-box">
+      <button type="button" class="qr-open" id="qr-open" title="Klicka för att förstora QR-koden" aria-label="Klicka för att förstora QR-koden">
+        <img id="qr" alt="QR-kod till iPad-länken" width="48" height="48">
+      </button>
+      <p>iPad: skanna här</p>
+    </div>
+    <button type="button" class="gear" id="open-settings" aria-label="Inställningar">⚙</button>
+  </div>
+</header>
+<div id="banner-slot"><div id="banner" class="banner" hidden></div></div>
+<main>
   <div class="stage">
     <section class="now" id="now">
       <h2>Aktuell kamera</h2>
-      <div class="num" id="now-num">–</div>
-      <div class="name" id="now-name">Ingen kamera än</div>
+      <div class="display">
+        <div class="num" id="now-num">00</div>
+        <div>
+          <div class="name" id="now-name">Ingen kamera än</div>
+          <div class="aktuell"><span class="dot"></span>Aktuell</div>
+        </div>
+        <div class="chans" id="chans"></div>
+      </div>
     </section>
     <section id="pilot">
       <h2>Autopilot</h2>
@@ -310,8 +355,8 @@
       <p class="sens-readout" id="sens-readout">Tröskel: –</p>
       <p class="sens-hint">Högre värde = känsligare, mindre toppar räcker.</p>
       <div class="laters">
-        <button type="button" class="later" disabled>Taktslag<small>kommer i 1.2</small></button>
-        <button type="button" class="later" disabled>Återgå till volymtoppar<small>kommer i 1.2</small></button>
+        <button type="button" class="later" disabled>Taktslag<small>kommer i 1.1</small></button>
+        <button type="button" class="later" disabled>Återgå till volymtoppar<small>kommer i 1.1</small></button>
       </div>
       <p id="signal-caption">Väntar på ljud</p>
       <p class="error" id="panel-error"></p>
@@ -323,17 +368,13 @@
   </section>
   <section id="meters">
     <div class="level-wrap">
-      <div class="level-head"><span>Nivå</span><span id="level-readout">– dBFS</span></div>
-      <div class="level-track" id="level-track">
-        <div class="level-clip" id="level-clip"><div class="level-fill" id="level-fill"></div></div>
-        <div class="level-hold" id="level-hold"></div>
-      </div>
+      <div class="level-head"><span>LJUDMÄTARE · Nivå</span><span id="level-readout">– dBFS</span></div>
+      <div class="meter-track" id="level-track"><div class="level-hold" id="level-hold"></div></div>
       <div class="level-marks" id="level-marks"></div>
     </div>
     <div>
       <div class="peak-head"><span>Toppar</span><div class="peak-lamp" id="peak-lamp" title="Volymtopp"></div></div>
-      <div class="peak-track" id="peak-track">
-        <div class="peak-clip" id="peak-clip"><div class="peak-fill" id="peak-fill"></div></div>
+      <div class="meter-track" id="peak-track" data-fill="peak-fill">
         <div class="mark base" id="mark-base" title="Medel"></div>
         <div class="mark thr" id="mark-thr" title="Tröskel"></div>
       </div>
@@ -412,6 +453,8 @@ let latest = null;
 let draft = null;
 let devices = [];
 let deviceError = "";
+let meterLive = false;
+let meterSource = null;
 
 function esc(value) {
   return String(value).replace(/[&<>"']/g, (ch) => ({
@@ -429,6 +472,24 @@ async function post(url, body) {
   if (!response.ok && !data.error) data.error = "Kunde inte spara.";
   data._ok = response.ok;
   return data;
+}
+
+function chanHtml(cameras) {
+  return cameras.map((camera) => {
+    const on = camera.active ? " on" : "";
+    const segs = Array.from({length: 15}, () => "<i></i>").join("");
+    return `<div class="chan${on}"><span>${String(camera.number).padStart(2, "0")}</span><div class="chan-track">${segs}</div></div>`;
+  }).join("");
+}
+
+function logHtml(lines) {
+  if (!lines.length) return "<li>Inga klipp än.</li>";
+  return lines.map((line, index) => {
+    const match = String(line).match(/^(\d{2}:\d{2}:\d{2})\s+(.*)$/);
+    const latestClass = index === 0 ? " latest" : "";
+    if (!match) return `<li class="${latestClass.trim()}">${esc(line)}</li>`;
+    return `<li class="${latestClass.trim()}"><span class="stamp">${esc(match[1])}</span><span>${esc(match[2])}</span></li>`;
+  }).join("");
 }
 
 function render(status) {
@@ -452,13 +513,17 @@ function render(status) {
     banner.hidden = true;
     banner.textContent = "";
   }
+  const now = $("now");
   if (status.current_camera) {
+    now.classList.add("has-cam");
     $("now-num").textContent = String(status.current_camera.number).padStart(2, "0");
     $("now-name").textContent = status.current_camera.name;
   } else {
-    $("now-num").textContent = "–";
+    now.classList.remove("has-cam");
+    $("now-num").textContent = "00";
     $("now-name").textContent = "Ingen kamera än";
   }
+  $("chans").innerHTML = chanHtml(status.cameras || []);
   const on = status.autopilot;
   $("state").textContent = on ? "PÅ" : "AV";
   $("go").textContent = on ? "Stoppa autopilot" : "Starta autopilot";
@@ -469,7 +534,7 @@ function render(status) {
   if (!dialogOpen) $("guided").checked = status.settings.audio_guided;
   if (!dialogOpen && document.activeElement !== $("sensitivity")) $("sensitivity").value = status.settings.sensitivity;
   ["min", "max", "guided", "sensitivity"].forEach((id) => { $(id).disabled = dialogOpen; });
-  noteMeter(status.meter);
+  if (!meterLive) noteMeter(status.meter);
   const tiles = status.cameras.map((camera) => {
     const active = camera.active ? " active" : "";
     return `<label class="tile${active}"><span class="num">${String(camera.number).padStart(2, "0")}</span>`
@@ -484,9 +549,7 @@ function render(status) {
   const logText = lines.join("\n");
   if ($("log").dataset.text !== logText) {
     $("log").dataset.text = logText;
-    $("log").innerHTML = lines.length
-      ? lines.map((line) => `<li>${esc(line)}</li>`).join("")
-      : "<li>Inga klipp än.</li>";
+    $("log").innerHTML = logHtml(lines);
   }
   const mixer = status.mixer_label || "ATEM";
   $("path").textContent = "Den här datorn → Bitfocus Companion → " + mixer;
@@ -500,7 +563,9 @@ function render(status) {
   if (status.wav) source = "Testläge, ljudfil. " + source;
   if (status.wav && status.file_done) source += " Ljudfilen är slut.";
   if (status.mock_companion) source += "  Testläge: låtsas-Companion. Inget går till en riktig Companion.";
-  $("source").textContent = source;
+  $("source").innerHTML = (status.wav || status.mock_companion)
+    ? `<span class="test-pill">${esc(source)}</span>`
+    : esc(source);
   if (!$("qr").dataset.loaded) {
     $("qr").src = "/qr.svg";
     $("qr").dataset.loaded = "1";
@@ -519,6 +584,29 @@ async function tick() {
     $("banner").hidden = false;
     $("banner").textContent = "Kontrollrummet tappade kontakten med appen på datorn.";
     $("banner").dataset.link = "lost";
+  }
+}
+
+function startMeterStream() {
+  if (!window.EventSource) return;
+  if (meterSource) return;
+  try {
+    meterSource = new EventSource("/api/meter");
+    meterSource.onmessage = (event) => {
+      meterLive = true;
+      noteMeter(JSON.parse(event.data));
+    };
+    meterSource.onerror = () => {
+      meterLive = false;
+      if (meterSource) {
+        meterSource.close();
+        meterSource = null;
+      }
+      setTimeout(startMeterStream, 1500);
+    };
+  } catch (error) {
+    meterLive = false;
+    meterSource = null;
   }
 }
 
@@ -566,6 +654,9 @@ $("qr-open").addEventListener("click", openQr);
 $("qr-close").addEventListener("click", () => $("qr-dialog").close());
 $("qr-dialog").addEventListener("click", (event) => {
   if (event.target === $("qr-dialog")) $("qr-dialog").close();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && $("qr-dialog").open) $("qr-dialog").close();
 });
 $("tiles").addEventListener("change", (event) => {
   const input = event.target;
@@ -710,9 +801,33 @@ $("save").addEventListener("click", async () => {
 const SCALE_MIN = -60;
 const SCALE_MAX = 0;
 const MARKS = [-60, -48, -36, -24, -18, -12, -6, 0];
+const LEDS = 60;
+const RELEASE_DB_PER_S = 19;
+const HOLD_MS = 1500;
 function dbToPct(db) {
   const clamped = Math.max(SCALE_MIN, Math.min(SCALE_MAX, db));
   return ((clamped - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100;
+}
+function ledClass(index) {
+  const db = SCALE_MIN + index + 1;
+  if (db > -6) return "r";
+  if (db > -12) return "y2";
+  if (db > -18) return "y1";
+  if (db > -36) return "g2";
+  return "g1";
+}
+function buildLeds(track) {
+  const hold = track.querySelector(".level-hold, .mark");
+  const marks = Array.from(track.querySelectorAll(".mark"));
+  track.innerHTML = "";
+  for (let index = 0; index < LEDS; index += 1) {
+    const led = document.createElement("i");
+    const zone = (SCALE_MIN + index + 1) > -18 ? " hot" : "";
+    led.className = "led" + zone + " " + ledClass(index);
+    track.appendChild(led);
+  }
+  if (hold && hold.classList.contains("level-hold")) track.appendChild(hold);
+  marks.forEach((mark) => track.appendChild(mark));
 }
 (function placeMarks() {
   const html = MARKS.map((mark) => {
@@ -721,6 +836,8 @@ function dbToPct(db) {
   }).join("");
   $("level-marks").innerHTML = html;
   $("peak-marks").innerHTML = html;
+  buildLeds($("level-track"));
+  buildLeds($("peak-track"));
 })();
 let shownDb = SCALE_MIN;
 let holdDb = SCALE_MIN;
@@ -733,10 +850,11 @@ function noteMeter(meter) {
   const peak = Number(meter.peak_db);
   const current = Number(meter.db);
   if (peak > shownDb) shownDb = peak;
+  if (current > shownDb) shownDb = current;
   releaseTarget = current;
   if (peak >= holdDb) {
     holdDb = peak;
-    holdUntil = performance.now() + 1500;
+    holdUntil = performance.now() + HOLD_MS;
   }
   $("mark-base").style.left = dbToPct(meter.baseline_db) + "%";
   $("mark-thr").style.left = dbToPct(meter.threshold_db) + "%";
@@ -755,32 +873,33 @@ function noteMeter(meter) {
     lamp._timer = setTimeout(() => lamp.classList.remove("on"), 280);
   }
 }
+function paintLeds(track, db) {
+  const lit = Math.round(((Math.max(SCALE_MIN, Math.min(SCALE_MAX, db)) - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * LEDS);
+  track.querySelectorAll(".led").forEach((led, index) => {
+    led.classList.toggle("on", index < lit);
+  });
+}
 let lastFrame = performance.now();
 function drawMeter(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
   if (meterSeen) {
-    const tau = shownDb > releaseTarget ? 0.4 : 0.03;
-    shownDb += (releaseTarget - shownDb) * (1 - Math.exp(-dt / tau));
+    if (shownDb > releaseTarget) shownDb = Math.max(releaseTarget, shownDb - RELEASE_DB_PER_S * dt);
+    else shownDb = releaseTarget;
     if (now > holdUntil && holdDb > shownDb) {
-      holdDb += (shownDb - holdDb) * (1 - Math.exp(-dt / 0.35));
+      holdDb = Math.max(shownDb, holdDb - RELEASE_DB_PER_S * dt);
     }
   }
-  const track = $("level-track");
-  const width = track.getBoundingClientRect().width || 1;
-  $("level-fill").style.width = width + "px";
-  $("level-clip").style.width = dbToPct(shownDb) + "%";
+  paintLeds($("level-track"), shownDb);
+  paintLeds($("peak-track"), shownDb);
   $("level-hold").style.left = dbToPct(holdDb) + "%";
-  const peakTrack = $("peak-track");
-  const peakWidth = peakTrack.getBoundingClientRect().width || 1;
-  $("peak-fill").style.width = peakWidth + "px";
-  $("peak-clip").style.width = dbToPct(shownDb) + "%";
   $("level-readout").textContent = meterSeen ? shownDb.toFixed(0) + " dBFS" : "– dBFS";
   requestAnimationFrame(drawMeter);
 }
 requestAnimationFrame(drawMeter);
 tick();
 setInterval(tick, 400);
+startMeterStream();
 </script>
 </body>
 </html>

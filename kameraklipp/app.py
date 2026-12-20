@@ -81,6 +81,8 @@ class App:
         self._sigterm = False
         self._links_cache: dict | None = None
         self._links_at = 0.0
+        self._meter_clients = 0
+        self._meter_lock = threading.Lock()
         if wav_path is not None:
             self.source_label = f"Ljudfil: {wav_path.name}"
         elif settings.audio_device:
@@ -397,7 +399,7 @@ class App:
             elif engine.companion_ok is False:
                 companion_text = "tappad"
             payload = {
-                "version": "1.0.0",
+                "version": "1.0.1",
                 "autopilot": engine.autopilot,
                 "mode": engine.mode,
                 "lamp": engine.lamp,
@@ -429,6 +431,34 @@ class App:
             }
         payload["links"] = self.links()
         return payload
+
+    def meter_frame(self) -> dict:
+        """Compact live meter. Does not consume the status peak window."""
+        with self._lock:
+            latest, window_peak, flashed = self.engine.display_meter()
+            threshold = self.engine.peak_threshold()
+            return {
+                "db": round(linear_to_db(latest), 1),
+                "peak_db": round(linear_to_db(window_peak), 1),
+                "baseline_db": round(linear_to_db(self.engine.baseline), 1),
+                "threshold_db": round(linear_to_db(threshold), 1),
+                "margin_db": round(self.engine.peak_margin_db(), 1),
+                "ratio_db": round(self.engine.peak_ratio_db(), 1),
+                "baseline_silent": self.engine.baseline <= SILENCE_THRESHOLD,
+                "is_peak": flashed,
+            }
+
+    def open_meter_client(self, limit: int = 4) -> bool:
+        with self._meter_lock:
+            if self._meter_clients >= limit:
+                return False
+            self._meter_clients += 1
+            return True
+
+    def close_meter_client(self) -> None:
+        with self._meter_lock:
+            if self._meter_clients > 0:
+                self._meter_clients -= 1
 
     def links(self) -> dict:
         now = time.monotonic()
