@@ -411,6 +411,7 @@
 <dialog id="shutdown-dialog">
   <h2>Stäng av Kameraklipp?</h2>
   <p class="note" id="shutdown-text">Programmet stängs. Kameran i mixern ligger kvar.</p>
+  <p class="error" id="shutdown-error"></p>
   <div class="actions">
     <button type="button" id="shutdown-cancel">Avbryt</button>
     <button type="button" id="shutdown-confirm">Stäng av</button>
@@ -461,7 +462,7 @@
     <label class="field">Min sekunder<input id="dmin" type="number" min="1" max="120" step="1"></label>
     <label class="field">Max sekunder<input id="dmax" type="number" min="1" max="120" step="1"></label>
   </div>
-  <label class="field">Känslighet<input id="dsens" type="number" min="0" max="100" step="1"></label>
+  <label class="field">Tröskel (dB)<input id="dsens" type="number" min="1.6" max="8.0" step="0.1"></label>
   <label class="field">Sekunder helt noll innan lampan blir orange<input id="orange" type="number" min="1" max="30" step="1"></label>
   <label class="check"><input id="dguided" type="checkbox"> Ljudstyrt</label>
   <p class="error" id="dialog-error"></p>
@@ -739,6 +740,8 @@ $("power").addEventListener("click", () => {
   $("shutdown-text").textContent = running
     ? "Programmet stängs och autopiloten stoppas. Kameran i mixern ligger kvar."
     : "Programmet stängs. Kameran i mixern ligger kvar.";
+  $("shutdown-error").textContent = "";
+  $("shutdown-confirm").disabled = false;
   $("shutdown-dialog").showModal();
 });
 $("shutdown-cancel").addEventListener("click", () => $("shutdown-dialog").close());
@@ -746,13 +749,19 @@ $("shutdown-dialog").addEventListener("click", (event) => {
   if (event.target === $("shutdown-dialog")) $("shutdown-dialog").close();
 });
 $("shutdown-confirm").addEventListener("click", async () => {
-  $("shutdown-dialog").close();
-  showStopped();
+  $("shutdown-confirm").disabled = true;
+  $("shutdown-error").textContent = "";
   try {
-    await post("/api/shutdown", {});
+    const data = await post("/api/shutdown", {confirm: true});
+    if (data._ok && data.stopping) {
+      $("shutdown-dialog").close();
+      showStopped();
+      return;
+    }
   } catch (error) {
-    showStopped();
   }
+  $("shutdown-confirm").disabled = false;
+  $("shutdown-error").textContent = "Kunde inte stänga av programmet. Försök igen eller stäng i Terminalen.";
 });
 
 function showStopped() {
@@ -842,7 +851,7 @@ function readDraftFromForm() {
   draft.audio_channel = Number($("channel").value);
   draft.interval_min = Number($("dmin").value);
   draft.interval_max = Number($("dmax").value);
-  draft.sensitivity = Number($("dsens").value);
+  draft.sensitivity = dbToSensitivity($("dsens").value);
   draft.orange_after_seconds = Number($("orange").value);
   draft.audio_guided = $("dguided").checked;
   document.querySelectorAll("#cam-edit [data-i]").forEach((input) => {
@@ -870,7 +879,7 @@ $("open-settings").addEventListener("click", () => {
   $("mixer").value = draft.mixer;
   $("dmin").value = draft.interval_min;
   $("dmax").value = draft.interval_max;
-  $("dsens").value = draft.sensitivity;
+  $("dsens").value = sensitivityToDb(draft.sensitivity).toFixed(1);
   $("orange").value = draft.orange_after_seconds;
   $("dguided").checked = draft.audio_guided;
   $("dialog-error").textContent = "";

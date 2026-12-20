@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from support import AppCase, post
+from support import AppCase, get, post
 
 
 class ShutdownTests(AppCase):
@@ -31,7 +31,7 @@ class ShutdownTests(AppCase):
         thread.start()
         time.sleep(0.1)
         started = time.monotonic()
-        code, payload = post(app.port, "/api/shutdown", {})
+        code, payload = post(app.port, "/api/shutdown", {"confirm": True})
         self.assertEqual(code, 200)
         self.assertEqual(payload, {"ok": True, "stopping": True})
         self.assertLess(time.monotonic() - started, 1.5)
@@ -60,9 +60,23 @@ class ShutdownTests(AppCase):
 
         thread = threading.Thread(target=waiter, daemon=True)
         thread.start()
-        code, payload = post(app.port, "/api/shutdown", {})
+        code, payload = post(app.port, "/api/shutdown", {"confirm": True})
         self.assertEqual(code, 200)
         self.assertTrue(payload["stopping"])
         thread.join(timeout=3)
         self.assertTrue(finished["ok"])
         self.assertFalse(thread.is_alive())
+
+    def test_shutdown_without_confirm_is_rejected(self) -> None:
+        app = self.make(port=0)
+        app.start()
+        code, payload = post(app.port, "/api/shutdown", {})
+        self.assertEqual(code, 400)
+        self.assertFalse(payload.get("ok", True))
+        self.assertFalse(app._stopped.is_set())
+        code, payload = post(app.port, "/api/shutdown", {"confirm": False})
+        self.assertEqual(code, 400)
+        self.assertFalse(app._stopped.is_set())
+        status, body = get(app.port, "/api/status")
+        self.assertEqual(status, 200)
+        self.assertIn(b"1.0.2", body)

@@ -9,7 +9,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from kameraklipp.app import App
-from kameraklipp.settings import Camera, Settings, load_settings, save_settings, settings_from_dict
+from kameraklipp.engine import Engine
+from kameraklipp.settings import (
+    THRESHOLD_SCALE,
+    Camera,
+    Settings,
+    load_settings,
+    save_settings,
+    settings_from_dict,
+)
 
 from support import AppCase
 
@@ -109,3 +117,28 @@ class SettingsTests(AppCase):
         app.update_settings(app.settings.to_dict())
         self.assertTrue((self.root / "installningar.json").is_file())
         self.assertFalse((Path.cwd() / "installningar.json").exists())
+
+    def test_old_sensitivity_keeps_its_db_threshold_after_upgrade(self) -> None:
+        path = self.root / "installningar.json"
+        path.write_text(json.dumps({"sensitivity": 50, "cameras": Settings().to_dict()["cameras"]}), encoding="utf-8")
+        loaded, warning = load_settings(path)
+        self.assertIsNone(warning)
+        engine = Engine(loaded)
+        self.assertAlmostEqual(engine.peak_ratio_db(), 2.9, places=1)
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["threshold_scale"], THRESHOLD_SCALE)
+        again, warning = load_settings(path)
+        self.assertIsNone(warning)
+        self.assertEqual(again.sensitivity, loaded.sensitivity)
+        self.assertAlmostEqual(Engine(again).peak_ratio_db(), 2.9, places=1)
+
+    def test_new_settings_file_round_trips_without_changing_threshold(self) -> None:
+        path = self.root / "installningar.json"
+        save_settings(Settings(sensitivity=50), path)
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(raw["threshold_scale"], THRESHOLD_SCALE)
+        self.assertEqual(raw["sensitivity"], 50)
+        loaded, warning = load_settings(path)
+        self.assertIsNone(warning)
+        self.assertEqual(loaded.sensitivity, 50)
+        self.assertAlmostEqual(Engine(loaded).peak_ratio_db(), 4.8)

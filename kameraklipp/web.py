@@ -134,9 +134,10 @@ def make_handler(app):
             self._json(200, app.test_companion(host, port))
 
         def _shutdown(self) -> None:
-            length = int(self.headers.get("Content-Length", "0") or 0)
-            if length:
-                self._body()
+            data = self._body()
+            confirm = data.get("confirm", False)
+            if confirm is not True:
+                raise ValueError("Bekräfta att programmet ska stängas av.")
             self._json(200, app.request_shutdown())
 
         def _body(self) -> dict:
